@@ -35,6 +35,10 @@ A subclass of :class:`qmm.BaseObjective` must implement ``operator``, ``value``,
 - ``operator`` must be linear and return an array, not a list.
 - ``gradient`` must set ``lastgv`` if ``calc_objv`` is true. If not, the objective
   values in :class:`qmm.OptimizeResult` will be wrong.
+- ``grad_major`` and ``val_grad`` are optional. Override them to share
+  computations, like :math:`Vx - \omega`, between ``gradient`` and
+  ``norm_mat_major``, or between ``value`` and ``gradient``. :func:`qmm.mmmg` and
+  :func:`qmm.mmcg` call ``grad_major`` once per iteration.
 
 Losses
 ------

@@ -234,7 +234,7 @@ def mmmg(  # pylint: disable=too-many-locals
     with set_calc_objv(objv_list, calc_objv):
         for iteration in range(max_iter + 1):
             # Vectorized gradient
-            grad = vectgradient(objv_list, point, x0.shape)
+            grad, majors = vect_grad_major(objv_list, point, x0.shape)
             res.grad_norm.append(la.norm(grad))
             res.jac = grad.reshape(x0.shape)
             if calc_objv:
@@ -265,10 +265,7 @@ def mmmg(  # pylint: disable=too-many-locals
                 for objv, i_op_dir in zip(objv_list, op_directions)
             ]
             step = -la.pinv(
-                sum(
-                    objv.norm_mat_major(i_op_dir, res.x)
-                    for objv, i_op_dir in zip(objv_list, op_directions)
-                )
+                sum(major(i_op_dir) for major, i_op_dir in zip(majors, op_directions))
             ) @ np.real(np.conj(directions.T) @ grad)
             move = directions @ step
 
@@ -347,7 +344,8 @@ def mmcg(  # pylint: disable=too-many-locals
         for iteration in range(max_iter + 1):
             # Gradient
             # pylint: disable=invalid-unary-operand-type
-            residual = -vectgradient(objv_list, point, x0.shape)
+            grad, majors = vect_grad_major(objv_list, point, x0.shape)
+            residual = -grad
             res.grad_norm.append(la.norm(residual))
             res.jac = -residual.reshape(x0.shape)
             if calc_objv:
@@ -385,8 +383,7 @@ def mmcg(  # pylint: disable=too-many-locals
 
             step = np.real(np.conj(direction.T) @ residual)
             step = step / sum(
-                objv.norm_mat_major(i_op_dir, res.x)
-                for objv, i_op_dir in zip(objv_list, op_direction)
+                major(i_op_dir) for major, i_op_dir in zip(majors, op_direction)
             )
 
             point += step * direction
@@ -761,13 +758,15 @@ def vectorize(shape: tuple) -> Callable:
     return decorator
 
 
-# Vectorized gradient
-def vectgradient(
+def vect_grad_major(
     objv_list: Sequence["BaseObjective"], point: array, shape: tuple
-) -> array:
-    """Compute sum of gradient with vectorized parameters and return."""
+) -> tuple[array, list]:
+    """Return the sum of vectorized gradients and the majors of objectives."""
+    grads, majors = zip(
+        *(objv.grad_major(np.reshape(point, shape)) for objv in objv_list)
+    )
     # No in-place sum: arrays returned by objectives must not be modified
-    return sum(vect_call(objv.gradient, point, shape) for objv in objv_list)
+    return sum(np.reshape(grad, (-1, 1)) for grad in grads), list(majors)
 
 
 def lastgv(objv_list: Sequence["BaseObjective"]) -> float:
@@ -902,7 +901,7 @@ class BaseObjective(abc.ABC):
         """Compute the gradient at current point."""
         return NotImplemented
 
-    def val_grad(self, point: array) -> array:
+    def val_grad(self, point: array) -> tuple[float, array]:
         """Compute and return the value and gradient at current point."""
         grad = self.gradient(point)
         val = self.value(point)
@@ -930,6 +929,27 @@ class BaseObjective(abc.ABC):
             The normal matrix
         """
         return NotImplemented
+
+    def grad_major(self, point: array) -> tuple[array, Callable[[array], array]]:
+        """Return the gradient and the normal matrix function of the major.
+
+        `mmmg` and `mmcg` call this method once per iteration. The default calls
+        `gradient` and `norm_mat_major`. Subclassing is recommended for possible
+        optimisation.
+
+        Parameters
+        ----------
+        point : array
+            The point where to compute the gradient and the major.
+
+        Returns
+        -------
+        grad : array
+            The gradient at `point`.
+        major : callable
+            The function `vecs ↦ norm_mat_major(vecs, point)`.
+        """
+        return self.gradient(point), lambda vecs: self.norm_mat_major(vecs, point)
 
     def __call__(self, point: array) -> float:
         return self.value(point)
@@ -992,11 +1012,10 @@ class MixedObjective(collections.abc.MutableSequence):
         """The gradient ∇J(x)"""
         return sum(o.gradient(point) for o in self._objv_list)
 
-    def val_grad(self, point: array) -> array:
+    def val_grad(self, point: array) -> tuple[float, array]:
         """Compute and return the value and gradient at current point."""
-        grad = self.gradient(point)
-        val = self.value(point)
-        return val, grad
+        vals, grads = zip(*(o.val_grad(point) for o in self._objv_list))
+        return sum(vals), sum(grads)
 
     def __call__(self, point: array) -> float:
         return self.value(point)
@@ -1117,16 +1136,36 @@ class Objective(BaseObjective):
 
         Return `μ Vᵀφ'(Vx - ω)`.
         """
-        residual = self.operator(point) - self.data
+        return self._gradient(self.operator(point) - self.data)
+
+    def _gradient(self, residual: array) -> array:
         if self.calc_objv:
             self.lastgv = self.hyper * np.sum(self.loss(residual))
         return self.hyper * self._adj(self.loss.gradient(residual))
 
+    def val_grad(self, point: array) -> tuple[float, array]:
+        """Compute and return the value and gradient at current point.
+
+        `V` is applied once."""
+        residual = self.operator(point) - self.data
+        self.lastv = self.hyper * np.sum(self.loss(residual))
+        if self.calc_objv:
+            self.lastgv = self.lastv
+        return self.lastv, self.hyper * self._adj(self.loss.gradient(residual))
+
+    def grad_major(self, point: array) -> tuple[array, Callable[[array], array]]:
+        """Return the gradient and the normal matrix function of the major.
+
+        `V` is applied once. See `BaseObjective.grad_major`."""
+        residual = self.operator(point) - self.data
+        coeffs = self.loss.gr_coeffs(residual)
+        return self._gradient(residual), lambda vecs: self._norm_mat(vecs, coeffs)
+
     def norm_mat_major(self, vecs: array, point: array) -> array:
-        matrix = self.hyper * np.real(
-            np.conj(vecs.T) @ (self.gr_coeffs(point).reshape((-1, 1)) * vecs)
-        )
-        return matrix
+        return self._norm_mat(vecs, self.gr_coeffs(point))
+
+    def _norm_mat(self, vecs: array, coeffs: array) -> array:
+        return self.hyper * np.real(np.conj(vecs.T) @ (coeffs.reshape((-1, 1)) * vecs))
 
     def gr_coeffs(self, point: array) -> array:
         """The Geman & Reynolds coefficients at given point
@@ -1314,6 +1353,15 @@ class QuadObjective(BaseObjective):
         hessp = self.hessp(point)
         self.lastgv = self.value_hessp(point, hessp)
         return hessp - self.VtB_data
+
+    def val_grad(self, point: array) -> tuple[float, array]:
+        """Compute and return the value and gradient at current point.
+
+        The value comes from the gradient computation, without applying `V`
+        again."""
+        grad = self.gradient(point)
+        self.lastv = self.lastgv
+        return self.lastv, grad
 
     def value_hessp(self, point, hessp):
         """Return `J(x)` value at low cost given `x` and `q = Qx`

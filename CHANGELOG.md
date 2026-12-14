@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Test suite and GitHub Actions CI, with ruff.
+- `BaseObjective.grad_major` returns the gradient and the major, and `mmmg`
+  and `mmcg` use it. `Objective` applies `V` twice per iteration instead of
+  three times.
 
 ### Changed
 - `hyper` is read-only for all objectives.
@@ -23,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   date.
 - Require Python 3.9 or later.
 - `Loss.gr_sup` and `Loss.gy_sup` raise `NotImplementedError` by default.
+- `val_grad` of `Objective`, `QuadObjective` and `MixedObjective` applies `V`
+  once instead of twice.
 - Package metadata use `[project]`
 
 ### Fixed

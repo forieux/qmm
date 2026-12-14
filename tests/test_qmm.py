@@ -1010,3 +1010,92 @@ def test_vectorize():
         return 2 * arr
 
     assert np.array_equal(func(np.ones(6)), 2 * np.ones(6))
+
+
+class Counter:
+    """An operator that counts its calls."""
+
+    def __init__(self, func):
+        self.func = func
+        self.calls = 0
+
+    def __call__(self, point):
+        self.calls += 1
+        return self.func(point)
+
+
+@pytest.mark.parametrize(
+    "make, calls",
+    [
+        (lambda op, y: qmm.Objective(op, identity, qmm.Huber(0.5), data=y), 1),
+        (lambda op, y: qmm.QuadObjective(op, identity, data=y), 1),
+        (
+            lambda op, y: (
+                qmm.Objective(op, identity, qmm.Huber(0.5), data=y)
+                + qmm.QuadObjective(op, identity, data=y)
+            ),
+            2,
+        ),
+    ],
+    ids=["objective", "quad", "mixed"],
+)
+def test_val_grad_applies_operator_once(make, calls, data, rng):
+    operator = Counter(identity)
+    objv = make(operator, data)
+    point = rng.standard_normal(N)
+    objv.val_grad(point)  # Lazy constants of QuadObjective
+    operator.calls = 0
+    value, grad = objv.val_grad(point)
+    assert operator.calls == calls
+    assert value == pytest.approx(objv.value(point))
+    assert np.allclose(grad, objv.gradient(point))
+    assert objv.lastv == pytest.approx(value)
+
+
+def test_objective_val_grad_sets_lastgv(data, rng):
+    objv = qmm.Objective(identity, identity, qmm.Huber(0.5), data=data)
+    objv.calc_objv = True
+    value, _ = objv.val_grad(rng.standard_normal(N))
+    assert objv.lastgv == value
+
+
+class DefaultGradMajor(qmm.Objective):
+    """An objective with a majorant that depends on the point, and the default
+    `grad_major`."""
+
+    grad_major = qmm.BaseObjective.grad_major
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda y: qmm.QuadObjective(identity, identity, data=y, hyper=3.0),
+        lambda y: qmm.QuadObjective(
+            identity, identity, data=y, hyper=3.0, invcovp=lambda e: 2 * e
+        ),
+        lambda y: qmm.Objective(identity, identity, qmm.Huber(0.5), data=y, hyper=3.0),
+        lambda y: qmm.Objective(diff, diff_t, qmm.GemanMcClure(0.5), hyper=3.0),
+        lambda y: qmm.Vmin(0.0, hyper=3.0),
+        lambda y: Custom(hyper=3.0),
+        lambda y: DefaultGradMajor(identity, identity, qmm.Huber(0.5), data=y),
+    ],
+    ids=["quad", "quad_invcovp", "huber", "gm", "vmin", "custom", "default"],
+)
+def test_grad_major_matches_gradient_and_norm_mat_major(make, data, rng):
+    objv = make(data)
+    point = rng.standard_normal(N)
+    vecs = np.c_[objv.operator(rng.standard_normal(N)), objv.operator(point)]
+    grad, major = objv.grad_major(point)
+    assert np.allclose(grad, objv.gradient(point))
+    assert np.allclose(major(vecs), objv.norm_mat_major(vecs, point))
+
+
+@pytest.mark.parametrize(
+    "solver, extra", [(qmm.mmmg, 2), (qmm.mmcg, 1)], ids=["mmmg", "mmcg"]
+)
+def test_mm_solvers_apply_operator_twice_per_iteration(solver, extra, data):
+    operator = Counter(identity)
+    objv = qmm.Objective(operator, identity, qmm.Huber(0.5), data=data)
+    res = solver([objv], np.zeros(N), tol=0, max_iter=10)
+    # Once for the gradient and the major, once for the new direction
+    assert operator.calls == 2 * res.nit + extra
