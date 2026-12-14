@@ -26,7 +26,7 @@ import collections.abc
 import time
 from contextlib import contextmanager
 from functools import wraps
-from typing import Callable, MutableSequence, Optional, Sequence, Union
+from typing import Callable, MutableSequence, Optional, Sequence, Union, cast
 
 import numpy as np  # type: ignore
 import numpy.linalg as la  # type: ignore
@@ -679,7 +679,7 @@ def hdot(arr1: np.ndarray, arr2: np.ndarray, inshape: tuple[int, ...]) -> float:
     if inshape[-1] % 2 == 0:
         dotprod -= np.sum(np.conj(arr1[..., -1]) * arr2[..., -1], axis=axis2)
 
-    return np.real(dotprod)
+    return float(np.real(dotprod))
 
 
 # Vectorized call
@@ -730,7 +730,7 @@ def check_not_list(out: ArrOrSeq) -> array:
             "An operator that returns a list requires `data` as a list of array. "
             "Otherwise, use one objective for each output."
         )
-    return out
+    return cast(array, out)
 
 
 def vect_call(func: Callable[[array], array], point: array, shape: tuple) -> array:
@@ -770,7 +770,8 @@ def vect_grad_major(
         *(objv.grad_major(np.reshape(point, shape)) for objv in objv_list)
     )
     # No in-place sum: arrays returned by objectives must not be modified
-    return sum(np.reshape(grad, (-1, 1)) for grad in grads), list(majors)
+    grad = cast(array, sum(np.reshape(grad, (-1, 1)) for grad in grads))
+    return grad, list(majors)
 
 
 def lastgv(objv_list: Sequence["BaseObjective"]) -> float:
@@ -1014,12 +1015,14 @@ class MixedObjective(collections.abc.MutableSequence):
 
     def gradient(self, point: array) -> array:
         """The gradient ∇J(x)"""
-        return sum(o.gradient(point) for o in self._objv_list)
+        return cast(array, sum(o.gradient(point) for o in self._objv_list))
 
     def val_grad(self, point: array) -> tuple[float, array]:
         """Compute and return the value and gradient at current point."""
-        vals, grads = zip(*(o.val_grad(point) for o in self._objv_list))
-        return sum(vals), sum(grads)
+        vals_grads = [o.val_grad(point) for o in self._objv_list]
+        val = sum(val for val, _ in vals_grads)
+        grad = cast(array, sum(grad for _, grad in vals_grads))
+        return val, grad
 
     def __call__(self, point: array) -> float:
         return self.value(point)
@@ -1038,7 +1041,10 @@ class MixedObjective(collections.abc.MutableSequence):
             return MixedObjective(list(self._objv_list))
         return NotImplemented
 
-    def __iadd__(self, objv: Union["BaseObjective", "MixedObjective"]):
+    # Unlike a list, `+=` takes an objective, not any iterable
+    def __iadd__(  # type: ignore[override]
+        self, objv: Union["BaseObjective", "MixedObjective"]
+    ):
         """Add in place to this `MixedObjective`."""
         if isinstance(objv, BaseObjective):
             self._objv_list.append(objv)
@@ -1113,10 +1119,15 @@ class Objective(BaseObjective):
         """
         super().__init__(hyper=hyper, name=name)
         if isinstance(data, list):
-            stacked = Stacked(operator, adjoint, [dat.shape for dat in data])
-            self._op: Callable[[array], array] = stacked.operator
+            # With `data` as a list, `operator` returns a list
+            stacked = Stacked(
+                cast(Callable[[array], Sequence[array]], operator),
+                adjoint,
+                [dat.shape for dat in data],
+            )
+            self._op: Callable[[array], ArrOrSeq] = stacked.operator
             self._adj: Callable[[array], array] = stacked.adjoint
-            self.data = stacked.list2vec(data)
+            self.data: Union[ArrOrSeq, float] = stacked.list2vec(data)
         else:
             self._op = operator
             self._adj = adjoint
@@ -1287,9 +1298,9 @@ class QuadObjective(BaseObjective):
 
         if data is None:
             # b = μ VᵀBω
-            self._vtb_data = 0
+            self._vtb_data: Optional[Union[array, float]] = 0
             # c = μ ωᵀBω
-            self._cst = 0
+            self._cst: Optional[float] = 0
         else:
             # Lazy computation of second term b and constant c
             self._vtb_data = None
@@ -1758,7 +1769,7 @@ class TruncSquareApprox(Loss):
 
     """
 
-    def __init__(self, delta: array):
+    def __init__(self, delta: float):
         """The truncated square approximation."""
         super().__init__(inf=1 / (delta**2), convex=False, coercive=False)
         self.delta = delta

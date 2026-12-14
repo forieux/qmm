@@ -145,7 +145,8 @@ class Conv2(Operator):
     def forward(self, point: array) -> array:
         return idft2(dft2(point) * self.freq_resp, self.shape)[self._valid]
 
-    def adjoint(self, point: array) -> array:
+    # A single output: the adjoint takes an array, not a list
+    def adjoint(self, point: array) -> array:  # type: ignore[override]
         out = np.zeros(self.shape)
         out[self._valid] = point
         return idft2(dft2(out) * self.freq_resp.conj(), self.shape)

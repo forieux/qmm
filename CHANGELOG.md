@@ -41,6 +41,7 @@ Also various optimization, fix, clean up...
 - Package metadata use `[project]`
 
 ### Fixed
+- Type hints, now checked with mypy in CI.
 - `mmmg` and `mmcg` majorant ignored `hyper` and `invcovp`.
 - `mmcg` never reported convergence.
 - `Vmin` and `Vmax` crashed `mmmg` and gave a wrong majorant with `mmcg`.
