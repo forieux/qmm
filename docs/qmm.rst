@@ -13,16 +13,15 @@ Optimization algorithms
 
 Four algorithms are implemented.
 
-1. :func:`mmcg` that use the Majorize-Minimize Conjugate Gradient (MM-CG),
-2. :func:`mmmg` that use the Majorize-Minimize Memory Gradient (3MG), and
-3. :func:`lcg` that use the Linear Conjugate Gradient (CG) for quadratic
+1. :func:`mmcg` that uses the Majorize-Minimize Conjugate Gradient (MM-CG),
+2. :func:`mmmg` that uses the Majorize-Minimize Memory Gradient (3MG), and
+3. :func:`lcg` that uses the Linear Conjugate Gradient (CG) for quadratic
    objective :class:`QuadObjective` only, with exact optimal step and conjugacy
    parameters, and
 4. :func:`pcg` that is the same algorithm with a different API, for a linear
    system :math:`Ax = b` given by the user.
 
-The 3MG algorithm is usually faster but use more memory. The MM-CG can be faster
-and use less memory.
+The 3MG algorithm is usually faster, and MM-CG uses less memory.
 
 Majorize-Minimize Conjugate Gradient
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -66,11 +65,11 @@ It has no effect on the solution.
 Optimization results
 --------------------
 
-The output are instance of :class:`OptimizeResult` that behave like
+The outputs are instances of :class:`OptimizeResult`, that behave like
 `OptimizeResult
 <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.OptimizeResult.html#scipy.optimize.OptimizeResult>`_
-of `scipy <https://www.scipy.org/>`_. They behave like Python dictionary and are
-implemented to avoid dependency to scipy.
+of `SciPy <https://scipy.org/>`_. They behave like Python dictionaries and are
+implemented to avoid a dependency on SciPy.
 
 .. autoclass:: OptimizeResult
 
@@ -78,12 +77,12 @@ Objective classes
 -----------------
 
 Objective functions are defined from the abstract class :class:`BaseObjective`
-that have four abstract methods that must be implemented by the subclass. Users
+that has four abstract methods that must be implemented by the subclass. Users
 who want to implement their own objective are encouraged to subclass
 :class:`BaseObjective`, see :doc:`extend`.
 
 Four generic concrete classes of :class:`BaseObjective` can be used. The
-:class:`Objective` class is the more general and prefered way, and
+:class:`Objective` class is the most general and preferred one, and
 :class:`QuadObjective` is a specialized class that allows simplification and
 slightly faster computation. :class:`Vmax` and :class:`Vmin` are for bound
 penalties.
@@ -110,8 +109,8 @@ Main objective
 
 .. note::
 
-   The :class:`Objective` class implements ``__call__`` interface allowing
-   objects to behave like callable (function), returning the objective value
+   The :class:`Objective` class implements the ``__call__`` interface: objects
+   behave like functions and return the objective value
 
    .. code-block:: python
 
@@ -136,11 +135,11 @@ objective function.
 .. note::
 
    The ``operator`` argument for :class:`Objective` and :class:`QuadObjective`
-   must be a callable that accept an ``array`` as input. The operator can return
+   must be a callable that accepts an ``array`` as input. The operator can return
    an array as output but **can also return** a ``list`` of array (for data
    fusion for instance). However, for needs of optimization algorithm
-   implementation, everything must be an array internally. In case of ``list``
-   or arrays, all these arrays are handled by a `Stacked` class, internally
+   implementation, everything must be an array internally. In case of a
+   ``list`` of arrays, all these arrays are handled by a `Stacked` class, internally
    vectorized and the data are therefore memory copied, at each iteration.
 
    If ``operator`` returns a list of array, ``data`` **must** be a list of array
@@ -159,12 +158,12 @@ objective function.
 
       objv = QuadObjective(forward, adjoint, data=[y1, y2])
 
-   `QuadObjective` handle this ``list`` of array more efficiently since gradients
+   `QuadObjective` handles this ``list`` of array more efficiently since gradients
    only use the data :math:`\omega` through :math:`\mu V^T B \omega`, that is an
    array like `x` computed once.
 
    If given, the ``hessp`` callable argument for :class:`QuadObjective` must
-   accept an array and returns an array.
+   accept an array and return an array.
 
 
 Specific objective classes
@@ -217,15 +216,15 @@ Utilities
 Losses classes
 --------------
 
-The class :class:`Loss` is an abstract base class and serve as parent class for
-all losses. At that time, the provided concrete loss functions are
+The class :class:`Loss` is an abstract base class and serves as the parent class
+for all losses. Currently, the provided concrete loss functions are
 :class:`Square`, :class:`Huber`, :class:`Hyperbolic`, :class:`HebertLeahy`,
 :class:`GemanMcClure`, and :class:`TruncSquareApprox`.
 
 .. note::
 
-   The :class:`Loss` class implements ``__call__`` interface allowing objects to
-   behave like callable (function), returning the function value
+   The :class:`Loss` class implements the ``__call__`` interface: objects behave
+   like functions and return the function value
 
    .. code-block:: python
 

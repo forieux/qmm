@@ -3,8 +3,8 @@ Tutorial
 
 .. py:currentmodule:: qmm
 
-The toolbox is just one file, the ``qmm.py`` module. The module contains
-essentially three part.
+The toolbox is essentially one file, the ``qmm.py`` module, that contains three
+parts.
 
 - The optimization algorithms, implemented as functions, that minimize
 
@@ -24,8 +24,8 @@ where :math:`u` is a vector and :math:`\varphi` a scalar function.
 Operators
 ---------
 
-The first thing to do is to implement the forward operator :math:`V` and adjoint
-:math:`V^T`. User is in charge of it. They are callable that could be Python
+The first thing to do is to implement the forward operator :math:`V` and its
+adjoint :math:`V^T`. The user is in charge of them. They are callables: Python
 functions or methods of objects.
 
 .. code-block:: python
@@ -42,10 +42,10 @@ functions or methods of objects.
        # ...
        return array
 
-The forward parameter must accept a ``numpy.ndarray`` :math:`x`, of any shape,
-as unique parameter. I recommend using `partial
-<https://docs.python.org/fr/3.9/library/functools.html#functools.partial>`_ in
-the ``functools`` of the standard library, or using object oriented programming.
+The forward operator must accept a ``numpy.ndarray`` :math:`x`, of any shape,
+as unique parameter. To pass other parameters, use `partial
+<https://docs.python.org/3/library/functools.html#functools.partial>`_ from the
+``functools`` module of the standard library, or object-oriented programming.
 The output of the forward operator must be
 
 * a ``ndarray`` of any shape,
@@ -64,6 +64,17 @@ output.
    Everything is internally vectorized. Therefore, the use of list of array
    implies memory copies of arrays.
 
+The adjoint must be exact. Otherwise the gradient is wrong, and so is the
+result, without any warning. Check it with the dot test :math:`\langle V x, e
+\rangle = \langle x, V^T e \rangle` on random arrays
+
+.. code-block:: python
+
+   rng = np.random.default_rng()
+   x = rng.standard_normal(shape)
+   e = rng.standard_normal(np.shape(forward(x)))
+   assert np.isclose(np.vdot(forward(x), e), np.vdot(x, adjoint(e)))
+
 Losses
 ------
 
@@ -81,7 +92,8 @@ Several losses are implemented, see :doc:`Background <background>` and the
 Objectives
 ----------
 
-Then, a :class:`Objective` :math:`\mu \Psi(Vx)` named ``prior`` can be instanced
+Then, an :class:`Objective` :math:`\mu \Psi(Vx)` named ``prior`` can be
+instantiated
 
 .. code-block:: python
 
@@ -96,8 +108,8 @@ specific class :class:`QuadObjective` can be used
 
 .. note::
 
-   In the example above, the hyperparameter value is set to :math:`\mu = 1` and
-   the data term is different that 0. For the prior term, the data is 0 by
+   In the example above, for the data term, the hyperparameter is :math:`\mu =
+   1` by default and the data are not 0. For the prior term, the data are 0 by
    default and the hyperparameter is set to 0.01.
 
 Optimization algorithms
@@ -112,8 +124,9 @@ Then you can run the algorithm, :func:`mmmg` for instance,
 where the list :code:`[data_adeq, prior]` means that the two objective functions
 are summed. The output `result` is an instance of :class:`OptimizeResult`: the
 solution is ``result.x`` and ``result.success`` tells if the algorithm has
-converged. Use ``calc_objv=True`` to get the objective values in
-``result.objv_val``.
+converged. The algorithm stops when the gradient norm is below ``tol`` times
+its value at ``init``, or after ``max_iter`` iterations. Use ``calc_objv=True``
+to get the objective values in ``result.objv_val``.
 
 .. note::
 
@@ -126,15 +139,15 @@ converged. Use ``calc_objv=True`` to get the objective values in
       fun = data_adeq + prior
       result = mmmg(fun, init, max_iter=200)
 
-Two algorithms are proposed :
+Two algorithms are proposed:
 
 - :func:`mmcg` that implements a Polak-Ribière Conjugate Gradient.
 - :func:`mmmg` that implements a subspace by Memory-Gradient with 2D step (that,
   therefore, include the conjugacy parameter).
 
-Both algorithms have close form formula for the 1D or 2D step by
-Majorization-Minimization Quadratic.
+Both algorithms compute the 1D or 2D step with a closed-form formula, by
+quadratic Majorization-Minimization.
 
-In addition a Linear Conjugate Gradient :func:`lcg` is implemented for quadratic
-objective, and :func:`pcg` is the same algorithm for a linear system given by the
-user.
+In addition, a linear conjugate gradient :func:`lcg` is implemented for
+quadratic objectives, and :func:`pcg` is the same algorithm for a linear system
+given by the user.

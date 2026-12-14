@@ -1,7 +1,7 @@
 Background
 ----------
 
-Q-MM is Python toolbox to optimise objective functions like
+Q-MM is a Python toolbox to optimize objective functions like
 
 .. math::
    J(x) = \sum_k \mu_k \Psi_k(V_k x - \omega_k)
@@ -9,15 +9,17 @@ Q-MM is Python toolbox to optimise objective functions like
 where :math:`x` is the unknown of size :math:`N`, :math:`V_k` a matrix or linear
 operator of size :math:`M_k \times N`, :math:`\omega_k` a data fixed vector of
 size :math:`M_k`, :math:`\mu_k` a scalar hyperparameter, and :math:`\Psi_k(u) =
-\sum_i \varphi_k(u_i)`. Q-MM suppose that the scalar functions :math:`\varphi`
-are differentiable, even, coercive, :math:`\varphi(\sqrt{\cdot})` concave, and
-:math:`0 < \dot{\varphi}(u) / u < +\infty`.
+\sum_i \varphi_k(u_i)`. Q-MM supposes that the scalar functions :math:`\varphi`
+are differentiable, even, with :math:`\varphi(\sqrt{\cdot})` concave, and
+:math:`0 < \dot{\varphi}(u) / u < +\infty`. The functions :math:`\varphi` do not
+need to be coercive, but :math:`J` must have a minimizer, which is the case if
+:math:`J` is coercive.
 
-The optimization is done thanks to quadratic surrogate function. In particular,
-**no linesearch** is necessary and **close form formula for the step** are used
-with guaranteed convergence. The explicit step formula allows fast convergence
-of the algorithm to a minimizer of the objective function without tuning
-parameters. On the contrary, the objective must meet the conditions above.
+The optimization uses quadratic surrogate functions. In particular, **no line
+search** is necessary and the step has a **closed-form formula**, with
+guaranteed convergence. The explicit step formula allows fast convergence of the
+algorithm to a minimizer of the objective function without tuning parameters. In
+return, the objective must meet the conditions above.
 
 The losses implemented in the toolbox, in addition to the square function, are
 illustrated below. The Geman & Mc Clure and the truncated square approximation
@@ -68,26 +70,19 @@ minimization of
    J(x) = \frac{1}{2} \|y - H x\|_2^2 + \mu \Psi(V x)
 
 where :math:`H` is a low-pass forward model, :math:`V` a regularization operator
-that approximate object gradient (kind of high-pass filter) and :math:`\Psi` an
-edge preserving function like Huber. The above objective is obtained with
-:math:`k \in \{1, 2\}`, :math:`\Psi_1(\cdot) = \frac{1}{2} \|\cdot\|_2^2`, :math:`V_1 = H`,
-:math:`\omega_1 = y`, and :math:`\omega_2 = 0`.
+that approximates the gradient of the object (a kind of high-pass filter) and
+:math:`\Psi` an edge-preserving function like Huber. The above objective is
+obtained with :math:`k \in \{1, 2\}`, :math:`\mu_1 = 1`, :math:`\Psi_1(\cdot) =
+\frac{1}{2} \|\cdot\|_2^2`, :math:`V_1 = H`, :math:`\omega_1 = y`, and
+:math:`\mu_2 = \mu`, :math:`\Psi_2 = \Psi`, :math:`V_2 = V`, :math:`\omega_2 = 0`.
 
 References
 ----------
 
-The toolbox is funded on following papers. The papers [a]_, [b]_, and [c]_ are
-historical foundations. The implemented algorithms in the toolbox come from [d]_
-and [e]_. If you use this toolbox please cite these last two papers and this
-toolbox as
-
-::
-
-    @software{qmm,
-       title = {Q-MM: The Quadratic Majorize-Minimize Python toolbox},
-       author = {Orieux, Fran\c{c}ois},
-       url = {https://github.com/forieux/qmm},
-    }
+The toolbox is based on the following papers. The papers [a]_, [b]_, and [c]_
+are historical foundations. The implemented algorithms in the toolbox come from
+[d]_ and [e]_. If you use this toolbox, please cite these last two papers and the
+toolbox itself, see the BibTeX entry on the :doc:`home page <index>`.
 
 .. [a] D. Geman and G. Reynolds, “Constrained restoration and the recovery of
        discontinuities,” IEEE Trans. Pattern Anal. Machine Intell., vol. 14, no.

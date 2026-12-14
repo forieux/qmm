@@ -1,29 +1,25 @@
 Installation
 ============
 
-Q-MM only depends on ``numpy`` and requires Python 3.9 or later. The recommended
-way is to use `poetry <https://python-poetry.org/>`_
-
-.. code-block:: sh
-
-   poetry add qmm
-
-but you can also use ``pip`` to install in system path
+Q-MM only depends on ``numpy`` and requires Python 3.9 or later. Install it with
+``pip``
 
 .. code-block:: sh
 
    pip install qmm
 
-or user's home
+or add it to a project with `uv <https://docs.astral.sh/uv/>`_ or `poetry
+<https://python-poetry.org/>`_
 
 .. code-block:: sh
 
-   pip install --user qmm
+   uv add qmm
+   poetry add qmm
 
 Finally, since the toolbox is essentially just one file, and if ``numpy`` is
-installed, you can also just copy the ``qmm`` directory from `Github realease
-<https://github.com/forieux/qmm/releases>`_ (or by cloning) where your code can
-find it, or copy the ``qmm.py`` file and do, and do in both case
+installed, you can also copy the ``qmm`` directory from a `GitHub release
+<https://github.com/forieux/qmm/releases>`_ (or from a clone) where your code can
+find it, or copy only the ``qmm.py`` file. In both cases, do
 
 .. code-block:: python
 

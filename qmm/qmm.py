@@ -1063,7 +1063,7 @@ class Objective(BaseObjective):
 
     with :math:`\Psi(u) = \sum_i \varphi(u_i)`.
 
-    The instance attributs are:
+    The instance attributes are:
 
     data : array
         The `data` array, or the vectorized list of array given at init.
@@ -1082,7 +1082,7 @@ class Objective(BaseObjective):
         hyper: float = 1,
         name: str = "",
     ):
-        """A objective function `μ ψ(Vx - ω)`.
+        """An objective function `μ ψ(Vx - ω)`.
 
         Parameters
         ----------
@@ -1147,7 +1147,7 @@ class Objective(BaseObjective):
         return self.lastv
 
     def gradient(self, point: array) -> array:
-        """The gradient and value at given point
+        """The gradient at given point
 
         Return `μ Vᵀφ'(Vx - ω)`.
         """
@@ -1354,7 +1354,7 @@ class QuadObjective(BaseObjective):
         return self.lastv
 
     def gradient(self, point: array) -> array:
-        """The gradient and value at given point
+        """The gradient at given point
 
         Return `∇ = μ (Qx - b) = μ VᵀB(Vx - ω)`.
 

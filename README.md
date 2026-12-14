@@ -43,9 +43,9 @@ a scalar, ψₖ(u) = ∑ᵢφₖ(uᵢ), and φₖ a function that must be
 differentiable, even, coercive, φ(√·) concave, and 0 \< φ\'(u) / u \<
 +∞.
 
-The optimization is done thanks to quadratic surrogate function. In
-particular, no linesearch or sub-iteration is necessary, and close form
-formula for the step are used with guaranteed convergence.
+The optimization uses quadratic surrogate functions. In particular, no
+line search or sub-iteration is necessary, and the step has a closed-form
+formula, with guaranteed convergence.
 
 A classical example, like in the figure below that show an image
 deconvolution problem, is the resolution of an inverse problem with the
@@ -69,7 +69,7 @@ Features
     documentation and \[1\] for details.
 -   The `lcg` and `pcg`, Linear Conjugate Gradient algorithms for
     quadratic objectives.
--   **No linesearch**: the step is obtained from a close form formula
+-   **No line search**: the step is obtained from a closed-form formula
     without sub-iteration.
 -   **No conjugacy choice**: a conjugacy strategy is not necessary
     thanks to the subspace nature of the algorithms. The `mmcg`
@@ -205,11 +205,10 @@ full-time developer, which is also good for my own use.
 Acknowledgement
 ---------------
 
-Author would like to thanks [J.
-Idier](https://pagespersowp.ls2n.fr/jeromeidier/en/jerome-idier-3/), [S.
+The authors would like to thank J. Idier, [S.
 Moussaoui](https://scholar.google.fr/citations?user=Vkr8yxkAAAAJ&hl=fr)
 and [É. Chouzenoux](http://www-syscom.univ-mlv.fr/~chouzeno/). É.
-Chouzenoux has also a Matlab package that implements 3MG for image
+Chouzenoux also has a Matlab package that implements 3MG for image
 deconvolution that can be found on her
 [webpage](http://www-syscom.univ-mlv.fr/~chouzeno/Logiciel.html).
 

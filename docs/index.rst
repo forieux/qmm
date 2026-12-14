@@ -8,30 +8,30 @@ Q-MM is a small Python toolbox to optimize differentiable objective functions
 
    \hat x = \underset{x}{\text{arg min}}\ J(x)
 
-by Majorization-Minimization with quadratic surrogate function. In particular,
-**no linesearch** is necessary and **close form formula for the step** are used
-with guaranteed convergence without sub-iteration. The explicit step formula
-allows fast convergence of the algorithm to a minimizer with minimal tuning
+by Majorization-Minimization with quadratic surrogate functions. In particular,
+**no line search** is necessary and the step has a **closed-form formula**, with
+guaranteed convergence and without sub-iteration. The explicit step formula
+allows fast convergence of the algorithm to a minimizer with few tuning
 parameters. However, the objective function must meet conditions, see
 :doc:`Background <background>`.
 
 Features
 ========
 
-- The ``mmmg`` (or `3mg`), Majorize-Minimize Memory Gradient algorithm.
+- The ``mmmg`` (or 3MG), Majorize-Minimize Memory Gradient algorithm.
 - The ``mmcg``, Majorize-Minimize Conjugate Gradient algorithm.
 - The ``lcg`` and ``pcg``, Linear Conjugate Gradient algorithms for quadratic
   objectives.
-- *No linesearch*: the step is obtained from a close form formula.
+- *No line search*: the step is obtained from a closed-form formula.
 - *No conjugacy choice*: a conjugacy strategy is not necessary thanks to the
-  subspace nature of the algorithms. The ``mmcg`` algorithm use a Polak-Ribière
+  subspace nature of the algorithms. The ``mmcg`` algorithm uses a Polak-Ribière
   formula.
-- Generic and flexible: there is no restriction on the number of regularizer,
-  their type, .., as well as for data adequacy.
-- Provided base class for objective allowing easier and fast implementation.
+- Generic and flexible: there is no restriction on the number of regularizers or
+  their type, nor on the data terms.
+- Base classes for objectives and losses make new ones easy to implement.
 - Just one file if you like quick and dirty installation, but available with
   ``pip``.
-- Comes with examples of implemented linear operator.
+- Comes with examples of linear operators.
 
 Contribute
 ==========
@@ -53,11 +53,10 @@ and Systems Laboratory `L2S <https://l2s.centralesupelec.fr/>`_.
 Acknowledgement
 ===============
 
-Authors would like to thanks `Jérôme Idier
-<https://pagespersowp.ls2n.fr/jeromeidier/en/jerome-idier-3/>`_, `Saïd Moussaoui
+The authors would like to thank Jérôme Idier, `Saïd Moussaoui
 <https://scholar.google.fr/citations?user=Vkr8yxkAAAAJ&hl=fr>`_ and `Émilie
-Chouzenoux <http://www-syscom.univ-mlv.fr/~chouzeno/>`_. E. Chouzenoux has also
-a Matlab package that implements 3MG for image deconvolution on here `webpage
+Chouzenoux <http://www-syscom.univ-mlv.fr/~chouzeno/>`_. É. Chouzenoux also has
+a Matlab package that implements 3MG for image deconvolution on her `webpage
 <http://www-syscom.univ-mlv.fr/~chouzeno/Logiciel.html>`_.
 
 License

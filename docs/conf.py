@@ -23,13 +23,16 @@ sys.path.insert(0, os.path.abspath("../qmm"))
 import sphinx_rtd_theme
 
 project = "Q-MM"
-copyright = "2021, François Orieux"
+copyright = "2021-2026, François Orieux"
 author = "François Orieux"
 
+# `qmm/qmm.py`, from the path above. bumpversion updates its version.
+import qmm  # noqa: E402
+
 # The short X.Y version
-version = ""
+version = ".".join(qmm.__version__.split(".")[:2])
 # The full version, including alpha/beta/rc tags
-release = ""
+release = qmm.__version__
 
 
 # -- General configuration ---------------------------------------------------
@@ -109,11 +112,6 @@ html_theme_options = {
 # documentation.
 #
 # html_theme_options = {}
-
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ["_static"]
 
 # Serve llms.txt (https://llmstxt.org/) at the root of the documentation site
 html_extra_path = ["../llms.txt"]
