@@ -7,7 +7,7 @@ Q-MM: A Python toolbox for Quadratic Majorization-Minimization
 ![status](https://img.shields.io/pypi/status/qmm)
 ![version](https://img.shields.io/pypi/pyversions/qmm)
 ![maintained](https://img.shields.io/maintenance/yes/2026)
-[![Poetry](https://img.shields.io/endpoint?url=https://python-poetry.org/badge/v0.json)](https://python-poetry.org/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Documentation Status](https://readthedocs.org/projects/qmm/badge/?version=latest)](https://qmm.readthedocs.io/en/latest/?badge=latest)
 
 ![image](./docs/qmm.png)
@@ -85,15 +85,16 @@ Features
 Installation and documentation
 ------------------------------
 
-Q-MM is essentially just one file `qmm.py`. We recommend using poetry
-for installation
+Q-MM is essentially just one file `qmm.py`. Install it with pip, or add
+it to a project with uv
 
 ``` {.sourceCode .sh}
-poetry add qmm
+pip install qmm
+uv add qmm
 ```
 
-The package can also be installed with pip. More options are described
-in the [documentation](https://qmm.readthedocs.io/en/stable/index.html).
+More options are described in the
+[documentation](https://qmm.readthedocs.io/en/stable/index.html).
 
 Q-MM only depends on `numpy` and requires Python 3.9 or later.
 

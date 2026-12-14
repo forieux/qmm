@@ -37,5 +37,5 @@ x, ok = res.x, res.success
 ## Optional
 
 - [Agent skill](https://raw.githubusercontent.com/forieux/qmm/main/skills/qmm/SKILL.md): a step-by-step guide for an AI agent that uses Q-MM
-- [Installation](_sources/installation.rst.txt): pip, poetry, or copy the single file
+- [Installation](_sources/installation.rst.txt): pip, uv, poetry, or copy the single file
 - [Changelog](https://raw.githubusercontent.com/forieux/qmm/main/CHANGELOG.md)

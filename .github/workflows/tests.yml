@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv lock --check
       - run: uvx ruff@0.17.3 check qmm tests demo.py
       - run: uvx ruff@0.17.3 format --check qmm tests demo.py
       - run: uv run --no-project --with mypy==2.4.1 --with numpy==2.5.5 mypy qmm

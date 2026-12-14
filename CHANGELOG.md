@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The build backend is `uv_build` instead of `poetry-core`, and `uv.lock`
+  is tracked. `uv sync` installs the development environment.
+
 ## [0.20.2] - 2026-12-14
 
 ### Fixed

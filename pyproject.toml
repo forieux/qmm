@@ -56,12 +56,15 @@ dev = [
     { include-group = "docs" },
     { include-group = "demo" },
     "ipython",
-    "twine",
 ]
 
 [build-system]
-requires = ["poetry-core>=2.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# Flat layout: the package is `qmm/`, not `src/qmm/`
+module-root = ""
 
 [tool.pylint.main]
 load-plugins = "pylint.extensions.docparams"
