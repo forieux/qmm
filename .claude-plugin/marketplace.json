@@ -1,0 +1,32 @@
+{
+  "name": "qmm",
+  "description": "Agent skill for Q-MM, quadratic Majorize-Minimize optimization in Python",
+  "owner": {
+    "name": "François Orieux",
+    "url": "https://pro.orieux.fr/"
+  },
+  "plugins": [
+    {
+      "name": "qmm",
+      "source": ".",
+      "description": "Skill to solve regularized inverse problems with the Q-MM library: objectives, losses and Majorize-Minimize solvers",
+      "author": {
+        "name": "François Orieux"
+      },
+      "homepage": "https://qmm.readthedocs.io/",
+      "repository": "https://github.com/forieux/qmm",
+      "license": "GPL-3.0-or-later",
+      "keywords": [
+        "optimization",
+        "majorize-minimize",
+        "inverse-problems",
+        "deconvolution",
+        "python"
+      ],
+      "category": "scientific-computing",
+      "skills": [
+        "./skills/qmm"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+# Q-MM
+
+> Q-MM (`pip install qmm`, `import qmm`) is a Python library, with NumPy as its only dependency, that minimizes objectives J(x) = Σₖ μₖ ψₖ(Vₖx − ωₖ) by quadratic Majorize-Minimize. Its main use is inverse problems such as image deconvolution with edge-preserving regularization. The solvers compute the step in closed form, with no line search and no step size to tune.
+
+Base URL: https://qmm.readthedocs.io/en/stable/
+
+The user gives each linear operator `V` and its adjoint `Vᵀ` as two Python callables, and combines objectives:
+
+```python
+import qmm
+
+data_term = qmm.QuadObjective(H, Ht, data=y)  # ½ ‖y − Hx‖²
+prior = qmm.Objective(D, Dt, qmm.Huber(delta=1), hyper=0.01)  # μ Σ φ(Dx)
+res = qmm.mmmg(data_term + prior, x0, tol=1e-4, max_iter=500)
+x, ok = res.x, res.success
+```
+
+- Solvers: `mmmg` (3MG, the default), `mmcg` (MM conjugate gradient, less memory), `lcg` (linear conjugate gradient, `QuadObjective` only), `pcg` (a linear system `Ax = b` given as a callable).
+- Objectives: `Objective` (any loss), `QuadObjective` (quadratic, with optional metric `B` and Hessian product), `Vmin`/`Vmax` (soft bound penalties), `MixedObjective` (a sum, built with `+`). Custom objectives subclass `BaseObjective`.
+- Losses φ: `Square`, `Huber`, `Hyperbolic`, `HebertLeahy`, `GemanMcClure`, `TruncSquareApprox`. Custom losses subclass `Loss`.
+- Results: an `OptimizeResult`, like SciPy's: `x`, `success`, `message`, `nit`, `grad_norm`, `time`, `objv_val`. `tol` is relative to the gradient norm at `x0`.
+- The adjoint must be exact: check `np.vdot(V(x), e) == np.vdot(x, Vt(e))` on random arrays.
+
+## Docs
+
+- [Background](_sources/background.rst.txt): the objective, the conditions on the losses, a deconvolution example, the references
+- [Tutorial](_sources/tutorial.rst.txt): operators, losses, objectives and solvers, step by step
+- [API reference](qmm.html): the solvers, `OptimizeResult`, the objective and loss classes, real and complex variables
+- [Extending](_sources/extend.rst.txt): how to write a custom objective or loss
+
+## Source
+
+- [qmm.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/qmm.py): the whole library in one file, with the full docstrings
+- [operators.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/operators.py): example operators, `Conv2` (2D convolution), `Diff` (differences) and `ir2fr`
+- [demo.py](https://raw.githubusercontent.com/forieux/qmm/main/demo.py): image deconvolution with a Hebert & Leahy penalty, compared with SciPy
+
+## Optional
+
+- [Agent skill](https://raw.githubusercontent.com/forieux/qmm/main/skills/qmm/SKILL.md): a step-by-step guide for an AI agent that uses Q-MM
+- [Installation](_sources/installation.rst.txt): pip, poetry, or copy the single file
+- [Changelog](https://raw.githubusercontent.com/forieux/qmm/main/CHANGELOG.md)
