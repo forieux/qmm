@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   date.
 - Require Python 3.9 or later.
 - `Loss.gr_sup` and `Loss.gy_sup` raise `NotImplementedError` by default.
+- `tol` is relative: the solvers stop when the gradient norm is below `tol`
+  times the gradient norm at `x0`, instead of `x0.size * tol`.
+- `lcg` and `pcg` use the gradient norm in `grad_norm` and in the stopping
+  test, instead of the norm given by the preconditioner.
 - `val_grad` of `Objective`, `QuadObjective` and `MixedObjective` applies `V`
   once instead of twice.
 - Package metadata use `[project]`

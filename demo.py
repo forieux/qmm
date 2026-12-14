@@ -37,7 +37,7 @@ priorc_adeq = qmm.Objective(diffc.forward, diffc.adjoint, loss, hyper=0.5)
 
 # %% Optimization
 crit = data_adeq + priorr_adeq + priorc_adeq
-res = qmm.mmmg(crit, init, max_iter=300, tol=1e-7)
+res = qmm.mmmg(crit, init, max_iter=300, tol=1e-4)
 
 # %% Scipy
 critv = qmm.vectorize(init.shape)(crit)

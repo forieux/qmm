@@ -187,8 +187,8 @@ def mmmg(  # pylint: disable=too-many-locals
     x0 : array
         The initial point.
     tol : float, optional
-        The stopping tolerance. The algorithm is stopped when the gradient norm
-        is inferior to `x0.size * tol`.
+        The stopping tolerance. The algorithm stops when the gradient norm is
+        below `tol` times the gradient norm at `x0`.
     max_iter : int, optional
         The maximum number of iterations.
     min_iter : int, optional
@@ -245,9 +245,7 @@ def mmmg(  # pylint: disable=too-many-locals
                 callback(res)
 
             # Stopping test
-            if res.grad_norm[-1] == 0 or (
-                res.grad_norm[-1] < x0.size * tol and iteration >= min_iter
-            ):
+            if converged(res, tol, iteration, min_iter):
                 res.success = True
                 res.status = 0
                 break
@@ -303,8 +301,8 @@ def mmcg(  # pylint: disable=too-many-locals
     x0 : ndarray
         The initial point.
     tol : float, optional
-        The stopping tolerance. The algorithm is stopped when the gradient norm
-        is inferior to `x0.size * tol`.
+        The stopping tolerance. The algorithm stops when the gradient norm is
+        below `tol` times the gradient norm at `x0`.
     max_iter : int, optional
         The maximum number of iterations.
     min_iter : int, optional
@@ -356,9 +354,7 @@ def mmcg(  # pylint: disable=too-many-locals
                 callback(res)
 
             # Stop test
-            if res.grad_norm[-1] == 0 or (
-                res.grad_norm[-1] < x0.size * tol and iteration >= min_iter
-            ):
+            if converged(res, tol, iteration, min_iter):
                 res.success = True
                 res.status = 0
                 break
@@ -421,8 +417,8 @@ def lcg(  # pylint: disable=too-many-locals
         A callable that must implement a preconditioner, that is `Px`. Must be a
         callable with a unique input parameter `x` and unique output like `x`.
     tol : float, optional
-        The stopping tolerance. The algorithm is stopped when the gradient norm
-        is inferior to `x0.size * tol`.
+        The stopping tolerance. The algorithm stops when the gradient norm is
+        below `tol` times the gradient norm at `x0`.
     max_iter : int, optional
         The maximum number of iterations.
     min_iter : int, optional
@@ -479,7 +475,7 @@ def lcg(  # pylint: disable=too-many-locals
     delta = np.sum(np.real(np.conj(residual) * direction))
 
     for iteration in range(max_iter + 1):
-        res.grad_norm.append(np.sqrt(delta))
+        res.grad_norm.append(la.norm(residual))
         res.jac = -residual.reshape(x0.shape)
         if calc_objv:
             res.fun = value_residual(point, residual)
@@ -489,7 +485,7 @@ def lcg(  # pylint: disable=too-many-locals
             callback(res)
 
         # Stopping condition
-        if delta == 0 or (res.grad_norm[-1] < x0.size * tol and iteration >= min_iter):
+        if delta == 0 or converged(res, tol, iteration, min_iter):
             res.success = True
             res.status = 0
             break
@@ -562,8 +558,8 @@ def pcg(  # pylint: disable=too-many-locals
         A callable that must implement a preconditioner, that is `Px`. Must be a
         callable with a unique input parameter `x` and unique output like `x`.
     tol : float, optional
-        The stopping tolerance. The algorithm is stopped when the gradient norm
-        is inferior to `x0.size * tol`.
+        The stopping tolerance. The algorithm stops when the gradient norm is
+        below `tol` times the gradient norm at `x0`.
     max_iter : int, optional
         The maximum number of iterations.
     min_iter : int, optional
@@ -617,7 +613,7 @@ def pcg(  # pylint: disable=too-many-locals
     delta = np.sum(np.real(np.conj(residual) * direction))
 
     for iteration in range(max_iter + 1):
-        res.grad_norm.append(np.sqrt(delta))
+        res.grad_norm.append(la.norm(residual))
         res.jac = -residual.reshape(x0.shape)
         res.fun = value_residual(point, residual)
         res.time.append(time.time())
@@ -626,7 +622,7 @@ def pcg(  # pylint: disable=too-many-locals
             callback(res)
 
         # Stopping condition
-        if delta == 0 or (res.grad_norm[-1] < x0.size * tol and iteration >= min_iter):
+        if delta == 0 or converged(res, tol, iteration, min_iter):
             res.success = True
             res.status = 0
             break
@@ -704,6 +700,14 @@ def close_result(res: OptimizeResult) -> None:
     res.nit = len(res.diff)
     res.njev = res.nit
     res.time = list(np.asarray(res.time) - res.time[0])
+
+
+def converged(res: OptimizeResult, tol: float, iteration: int, min_iter: int) -> bool:
+    """Return true if the gradient norm is null, or below `tol` times the
+    gradient norm at `x0` after `min_iter` iterations."""
+    return res.grad_norm[-1] == 0 or (
+        res.grad_norm[-1] < tol * res.grad_norm[0] and iteration >= min_iter
+    )
 
 
 @contextmanager

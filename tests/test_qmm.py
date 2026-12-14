@@ -1099,3 +1099,37 @@ def test_mm_solvers_apply_operator_twice_per_iteration(solver, extra, data):
     res = solver([objv], np.zeros(N), tol=0, max_iter=10)
     # Once for the gradient and the major, once for the new direction
     assert operator.calls == 2 * res.nit + extra
+
+
+@pytest.mark.parametrize("solver", SOLVERS, ids=name_of)
+def test_tol_is_relative_to_the_gradient_at_x0(solver, scaled):
+    make, _ = scaled
+    res = solver(make(), np.ones(N), tol=1e-6, max_iter=500)
+    assert res.success
+    norms = np.asarray(res.grad_norm)
+    assert norms[-1] < 1e-6 * norms[0]
+    assert np.all(norms[:-1] >= 1e-6 * norms[0])
+
+
+@pytest.mark.parametrize("solver", SOLVERS, ids=name_of)
+def test_stop_does_not_depend_on_the_scale(solver, data):
+    coef = np.linspace(1, 5, N)
+
+    def make(scale):
+        return [
+            qmm.QuadObjective(
+                lambda x: np.sqrt(coef) * x,
+                lambda e: np.sqrt(coef) * e,
+                data=scale * data,
+            )
+        ]
+
+    nits = [solver(make(scale), np.zeros(N), tol=1e-6).nit for scale in (1e-3, 1, 1e3)]
+    assert nits[0] == nits[1] == nits[2] > 1
+
+
+@pytest.mark.parametrize("solver", SOLVERS, ids=name_of)
+def test_grad_norm_is_the_norm_of_the_gradient(solver, scaled):
+    make, _ = scaled
+    res = solver(make(), np.zeros(N), tol=0, max_iter=3, precond=lambda g: g / 3)
+    assert res.grad_norm[-1] == pytest.approx(np.linalg.norm(res.jac))
