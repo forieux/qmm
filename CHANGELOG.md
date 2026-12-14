@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-14
+
+The `OMG` release : Fix a critical bug on the majorante...
+
+Also various optimization, fix, clean up...
+
 ### Added
 - Test suite and GitHub Actions CI, with ruff.
 - `BaseObjective.grad_major` returns the gradient and the major, and `mmmg`
