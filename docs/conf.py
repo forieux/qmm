@@ -115,6 +115,9 @@ html_theme_options = {
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
 
+# Serve llms.txt (https://llmstxt.org/) at the root of the documentation site
+html_extra_path = ["../llms.txt"]
+
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.
 #

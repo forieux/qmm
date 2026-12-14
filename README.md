@@ -171,6 +171,37 @@ A example of bibtex is
       url          = {https://doi.org/10.5281/zenodo.6373069}
     }
 
+
+## Use with AI agents
+
+- [`llms.txt`](https://qmm.readthedocs.io/en/stable/llms.txt) follows the
+  [llms.txt](https://llmstxt.org/) proposal and gives agents a map of the
+  documentation.
+- [`skills/qmm`](skills/qmm/SKILL.md) is an [Agent
+  Skill](https://agentskills.io) that teaches agents the conventions of Q-MM. In
+  Claude Code, install it from this repository, which is also a plugin
+  marketplace:
+  ```
+  /plugin install qmm --marketplace forieux/qmm
+  ```
+  or with `/plugin marketplace add forieux/qmm` then `/plugin install
+  qmm@qmm`. For other agents, copy the `skills/qmm` directory into their
+  skills directory.
+
+## How AI is used
+
+This project is not vibecoded. But with performant AI agents, I use them for bug
+tracking and design reflection, not for code writing. I write the code, but the
+one proposed by the agent is in the window on the side, obviously.
+
+The agent and I write documentation. I reread the agent part, and the agent
+reread my part, and I chose to commit. The agent writes all tests. I chose that
+approach because I don't have the time to write all the documentation and tests.
+
+I think this is a good trade-off for a project maintained by one person. It
+allows me to propose a more polished version of what I publish, as if I were a
+full-time developer, which is also good for my own use.
+
 Acknowledgement
 ---------------
 

@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `llms.txt` on the documentation site, and an agent skill in
+  `skills/qmm/SKILL.md` for AI agents that use the library. The repository is
+  also a Claude Code plugin marketplace.
+
 ## [0.20.0] - 2026-12-14
 
 The `OMG` release : Fix a critical bug on the majorante...
