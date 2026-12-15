@@ -23,9 +23,9 @@ form: there is no line search and no step size to tune. NumPy is the only depend
 
 2. **Implement each `V` and its adjoint `Vᵀ`** as two callables. `V` takes an array of the
    shape of `x` and returns an array of any shape. `Vᵀ` takes that output and returns an
-   array of the shape of `x`. `qmm.operators` has `Conv2` (2D "valid" convolution), `Diff`
-   (first-order differences on one axis) and `ir2fr`. Done when the **dot test** passes for
-   every operator:
+   array of the shape of `x`. For first-order differences on one axis, `V` is
+   `np.diff(x, axis=axis)` and `Vᵀ` is `-np.diff(e, axis=axis, prepend=0, append=0)`. Done
+   when the **dot test** passes for every operator:
 
    ```python
    rng = np.random.default_rng()
@@ -101,7 +101,6 @@ objective to change it. Scan it on a log scale and judge the result.
 ```python
 import numpy as np
 import qmm
-from qmm import operators
 
 rng = np.random.default_rng(0)
 truth = np.repeat(rng.standard_normal(8), 32)  # piecewise constant, 256 samples
@@ -115,9 +114,11 @@ def adjoint(e):
 
 data = forward(truth) + 0.05 * rng.standard_normal(truth.size - ir.size + 1)
 
-diff = operators.Diff(axis=0)
+def diff_adjoint(e):
+    return -np.diff(e, prepend=0, append=0)
+
 crit = qmm.QuadObjective(forward, adjoint, data=data) + qmm.Objective(
-    diff.forward, diff.adjoint, qmm.Huber(delta=0.1), hyper=0.1
+    np.diff, diff_adjoint, qmm.Huber(delta=0.1), hyper=0.1
 )
 res = qmm.mmmg(crit, adjoint(data), max_iter=1000)
 assert res.success, res.message

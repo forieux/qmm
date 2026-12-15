@@ -30,12 +30,13 @@ x, ok = res.x, res.success
 
 ## Source
 
-- [qmm.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/qmm.py): the whole library in one file, with the full docstrings
-- [operators.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/operators.py): example operators, `Conv2` (2D convolution), `Diff` (differences) and `ir2fr`
+- [solvers.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/solvers.py): the solvers and `OptimizeResult`, with the full docstrings
+- [objectives.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/objectives.py): the objectives and their sum
+- [losses.py](https://raw.githubusercontent.com/forieux/qmm/main/qmm/losses.py): the losses φ
 - [demo.py](https://raw.githubusercontent.com/forieux/qmm/main/demo.py): image deconvolution with a Hebert & Leahy penalty, compared with SciPy
 
 ## Optional
 
 - [Agent skill](https://raw.githubusercontent.com/forieux/qmm/main/skills/qmm/SKILL.md): a step-by-step guide for an AI agent that uses Q-MM
-- [Installation](_sources/installation.rst.txt): pip, uv, poetry, or copy the single file
+- [Installation](_sources/installation.rst.txt): pip, uv, poetry, or copy the `qmm` directory
 - [Changelog](https://raw.githubusercontent.com/forieux/qmm/main/CHANGELOG.md)

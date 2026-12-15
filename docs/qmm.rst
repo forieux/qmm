@@ -1,12 +1,12 @@
-API references (``qmm`` module)
-===============================
+API references (``qmm`` package)
+================================
 
 .. py:currentmodule:: qmm
 
 .. _label-opt-alg:
 
-All the functionalities are provided by the unique ``qmm`` module described
-below.
+All the functionalities described below are available directly from the ``qmm``
+package.
 
 Optimization algorithms
 -----------------------

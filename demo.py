@@ -9,31 +9,48 @@ import numpy as np  # type: ignore
 import numpy.linalg as la
 import scipy.optimize
 from scipy.datasets import ascent
-from scipy.signal import convolve2d
+from scipy.signal import fftconvolve
 
-from qmm import operators, qmm  # type: ignore
+import qmm  # type: ignore
 
 imag = ascent()
-shape = imag.shape
 
 # %% Forward model
 ir = np.ones((5, 5)) / 25
-obs = operators.Conv2(ir, shape)
+
+
+def forward(x):
+    """The convolution `Hx`, without boundary hypothesis"""
+    return fftconvolve(x, ir, mode="valid")
+
+
+def adjoint(e):
+    """The adjoint `Hᵀe`"""
+    return fftconvolve(e, ir[::-1, ::-1], mode="full")
+
 
 # %% Simulated data
-data = convolve2d(imag, ir, mode="valid")
+data = forward(imag)
 data += np.random.default_rng().standard_normal(data.shape)
-init = obs.adjoint(data)
+init = adjoint(data)
 
 # %% Regularization
-diffr = operators.Diff(axis=0)
-diffc = operators.Diff(axis=1)
+
+
+def diff(axis):
+    """The first-order differences `D` along `axis`, and the adjoint `Dᵀ`"""
+    return (
+        lambda x: np.diff(x, axis=axis),
+        lambda e: -np.diff(e, axis=axis, prepend=0, append=0),
+    )
+
+
 loss = qmm.HebertLeahy(delta=10)
 
 # %% Objectives definition
-data_adeq = qmm.QuadObjective(obs.forward, obs.adjoint, obs.fwback, data=data)
-priorr_adeq = qmm.Objective(diffr.forward, diffr.adjoint, loss, hyper=0.5)
-priorc_adeq = qmm.Objective(diffc.forward, diffc.adjoint, loss, hyper=0.5)
+data_adeq = qmm.QuadObjective(forward, adjoint, data=data)
+priorr_adeq = qmm.Objective(*diff(axis=0), loss, hyper=0.5)
+priorc_adeq = qmm.Objective(*diff(axis=1), loss, hyper=0.5)
 
 # %% Optimization
 crit = data_adeq + priorr_adeq + priorc_adeq

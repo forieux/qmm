@@ -25,7 +25,9 @@ import numpy as np
 import pytest
 
 import qmm
-from qmm import operators
+import qmm.objectives
+import qmm.qmm
+import qmm.solvers
 
 N = 50
 
@@ -291,7 +293,7 @@ def test_quad_value_with_list_of_different_shapes(lists, rng):
 
 
 def test_stacked_roundtrip():
-    stacked = qmm.qmm.Stacked(identity, identity, [(2, 3), (4,)])
+    stacked = qmm.objectives.Stacked(identity, identity, [(2, 3), (4,)])
     arrays = [np.arange(6.0).reshape((2, 3)), np.arange(4.0)]
     vect = stacked.list2vec(arrays)
     assert vect.shape == (10, 1)
@@ -883,7 +885,7 @@ def test_quad_complex_value(complex_problem, rng):
 @pytest.mark.parametrize("shape", [(8,), (9,), (6, 8), (6, 9)])
 def test_hdot(shape, rng):
     left, right = rng.standard_normal((2,) + shape)
-    out = qmm.qmm.hdot(
+    out = qmm.solvers.hdot(
         np.fft.rfftn(left, norm="ortho"), np.fft.rfftn(right, norm="ortho"), shape
     )
     assert out == pytest.approx(np.sum(left * right))
@@ -926,74 +928,39 @@ def test_without_hdot_shape_value_includes_constant(data):
     assert res.objv_val[0] == pytest.approx(np.sum(data**2) / 2)
 
 
-# %% Operators
-
-
-def direct_valid_convolution(imp_resp, image):
-    """The "valid" convolution with the definition."""
-    rows, cols = imp_resp.shape
-    out = np.zeros((image.shape[0] - rows + 1, image.shape[1] - cols + 1))
-    for i in range(out.shape[0]):
-        for j in range(out.shape[1]):
-            window = image[i : i + rows, j : j + cols]
-            out[i, j] = np.sum(imp_resp * window[::-1, ::-1])
-    return out
-
-
-@pytest.mark.parametrize("ir_shape", [(3, 3), (3, 4), (4, 3), (2, 2), (5, 2)])
-@pytest.mark.parametrize("shape", [(8, 9), (9, 8), (10, 10)])
-def test_conv2_is_valid_convolution(ir_shape, shape, rng):
-    imp_resp = rng.standard_normal(ir_shape)
-    image = rng.standard_normal(shape)
-    conv = operators.Conv2(imp_resp, shape)
-    out = conv.forward(image)
-    assert np.allclose(out, direct_valid_convolution(imp_resp, image))
-    assert np.allclose(conv(image), out)
-
-
-@pytest.mark.parametrize("ir_shape", [(3, 3), (3, 4), (2, 2)])
-def test_conv2_adjoint(ir_shape, rng):
-    shape = (8, 9)
-    conv = operators.Conv2(rng.standard_normal(ir_shape), shape)
-    image = rng.standard_normal(shape)
-    other = rng.standard_normal(conv.forward(image).shape)
-    assert np.sum(conv.forward(image) * other) == pytest.approx(
-        np.sum(image * conv.adjoint(other))
-    )
-    assert np.allclose(conv.T(other), conv.adjoint(other))
-    assert np.allclose(conv.fwback(image), conv.adjoint(conv.forward(image)))
-
-
-@pytest.mark.parametrize("axis", [0, 1])
-def test_diff_adjoint(axis, rng):
-    oper = operators.Diff(axis)
-    image = rng.standard_normal((8, 9))
-    other = rng.standard_normal(oper.forward(image).shape)
-    assert np.sum(oper.forward(image) * other) == pytest.approx(
-        np.sum(image * oper.adjoint(other))
-    )
-
-
-def test_ir2fr_accepts_list_and_tuple(rng):
-    imp_resp = rng.standard_normal((3, 3))
-    assert np.array_equal(
-        operators.ir2fr(imp_resp, [8, 9]), operators.ir2fr(imp_resp, (8, 9))
-    )
+# %% Image deconvolution
 
 
 @pytest.mark.parametrize("solver", MM_SOLVERS, ids=name_of)
 def test_image_deconvolution(solver, rng):
     """A small problem like in `demo.py`."""
     shape = (24, 24)
-    conv = operators.Conv2(np.ones((3, 3)) / 9, shape)
-    rows, cols = operators.Diff(0), operators.Diff(1)
+
+    def box(arr, mode):
+        """The separable convolution by a 3×3 box, that is symmetric."""
+        for axis in (0, 1):
+            arr = np.apply_along_axis(np.convolve, axis, arr, np.ones(3) / 3, mode)
+        return arr
+
+    def forward(x):
+        return box(x, "valid")
+
+    def adjoint(e):
+        return box(e, "full")
+
+    def diff2(axis):
+        return (
+            lambda x: np.diff(x, axis=axis),
+            lambda e: -np.diff(e, axis=axis, prepend=0, append=0),
+        )
+
     truth = np.zeros(shape)
     truth[6:18, 6:18] = 1
-    target = conv.forward(truth) + 0.01 * rng.standard_normal((22, 22))
+    target = forward(truth) + 0.01 * rng.standard_normal((22, 22))
     objv_list = [
-        qmm.QuadObjective(conv.forward, conv.adjoint, conv.fwback, data=target),
-        qmm.Objective(rows.forward, rows.adjoint, qmm.Huber(0.1), hyper=0.01),
-        qmm.Objective(cols.forward, cols.adjoint, qmm.Huber(0.1), hyper=0.01),
+        qmm.QuadObjective(forward, adjoint, data=target),
+        qmm.Objective(*diff2(0), qmm.Huber(0.1), hyper=0.01),
+        qmm.Objective(*diff2(1), qmm.Huber(0.1), hyper=0.01),
     ]
     res = solver(objv_list, np.zeros(shape), max_iter=200, calc_objv=True)
     assert np.all(np.diff(res.objv_val) < 1e-9)
@@ -1001,6 +968,13 @@ def test_image_deconvolution(solver, rng):
 
 
 # %% Helpers
+
+
+def test_qmm_module_has_the_public_names():
+    """`from qmm import qmm` is the import of older versions."""
+    for module in (qmm.losses, qmm.objectives, qmm.solvers):
+        for name in module.__all__:
+            assert getattr(qmm.qmm, name) is getattr(qmm, name)
 
 
 def test_vectorize():

@@ -6,7 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- The `qmm.operators` module (`Conv2`, `Diff`, `ir2fr`, `dft2`...), not used by
+  the algorithms. `demo.py` has examples of operators as plain functions. Use
+  `aljabr` instead.
+
 ### Changed
+- The code of `qmm/qmm.py` is split in `qmm/losses.py`, `qmm/objectives.py` and
+  `qmm/solvers.py`. `import qmm` and `from qmm import qmm` give the same public
+  names as before.
 - The build backend is `uv_build` instead of `poetry-core`, and `uv.lock`
   is tracked. `uv sync` installs the development environment.
 

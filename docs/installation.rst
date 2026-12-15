@@ -16,10 +16,9 @@ or add it to a project with `uv <https://docs.astral.sh/uv/>`_ or `poetry
    uv add qmm
    poetry add qmm
 
-Finally, since the toolbox is essentially just one file, and if ``numpy`` is
-installed, you can also copy the ``qmm`` directory from a `GitHub release
-<https://github.com/forieux/qmm/releases>`_ (or from a clone) where your code can
-find it, or copy only the ``qmm.py`` file. In both cases, do
+Finally, if ``numpy`` is installed, you can also copy the ``qmm`` directory from a
+`GitHub release <https://github.com/forieux/qmm/releases>`_ (or from a clone)
+where your code can find it. In all cases, do
 
 .. code-block:: python
 

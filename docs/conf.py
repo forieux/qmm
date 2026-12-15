@@ -15,7 +15,7 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.abspath("../qmm"))
+sys.path.insert(0, os.path.abspath(".."))
 
 
 # -- Project information -----------------------------------------------------
@@ -26,7 +26,7 @@ project = "Q-MM"
 copyright = "2021-2026, François Orieux"
 author = "François Orieux"
 
-# `qmm/qmm.py`, from the path above. bumpversion updates its version.
+# The package, from the path above. bumpversion updates its version.
 import qmm  # noqa: E402
 
 # The short X.Y version

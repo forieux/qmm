@@ -97,4 +97,4 @@ select = ["E", "F", "W", "B", "I", "NPY", "RUF013"]
 ignore = ["E501", "E731"]
 
 [tool.ruff.lint.per-file-ignores]
-"qmm/__init__.py" = ["F403"]
+"qmm/{__init__,qmm}.py" = ["F403"]

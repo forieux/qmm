@@ -3,8 +3,7 @@ Tutorial
 
 .. py:currentmodule:: qmm
 
-The toolbox is essentially one file, the ``qmm.py`` module, that contains three
-parts.
+The toolbox is a small package, ``qmm``, that contains three parts.
 
 - The optimization algorithms, implemented as functions, that minimize
 

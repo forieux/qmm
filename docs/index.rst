@@ -29,9 +29,6 @@ Features
 - Generic and flexible: there is no restriction on the number of regularizers or
   their type, nor on the data terms.
 - Base classes for objectives and losses make new ones easy to implement.
-- Just one file if you like quick and dirty installation, but available with
-  ``pip``.
-- Comes with examples of linear operators.
 
 Contribute
 ==========
@@ -89,5 +86,4 @@ and associated publications, see :doc:`Background <background>`.
    installation
    tutorial
    qmm
-   operators
    extend
