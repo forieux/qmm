@@ -441,84 +441,25 @@ def lcg(  # pylint: disable=too-many-locals
 
     """
 
-    if precond is None:
-        precond = lambda x: x
     if not all(isinstance(objv, QuadObjective) for objv in objv_list):
         raise TypeError("lcg only supports QuadObjective objectives")
-    res = OptimizeResult()
-
-    point = init_point(x0)
-    res.x = point.reshape(x0.shape)
-
-    second_member = np.reshape(sum(qobjv.VtB_data for qobjv in objv_list), (-1, 1))
-
-    constant = sum(c.constant for c in objv_list)
 
     def hessian(arr):
         return sum(vect_call(c.hessp, arr, x0.shape) for c in objv_list)
 
-    def value_residual(arr, residual):
-        arr = np.reshape(arr, x0.shape)
-        residual = np.reshape(residual, x0.shape)
-        if hdot_shape is None:
-            return (
-                np.real(
-                    np.sum(np.conj(arr) * (-second_member.reshape(x0.shape) - residual))
-                )
-                + constant
-            ) / 2
-        return hdot(arr, -second_member.reshape(x0.shape) - residual, hdot_shape) / 2
-
-    # Gradient at current x0
-    residual = second_member - hessian(point)
-    direction = vect_call(precond, residual, x0.shape)
-    delta = np.sum(np.real(np.conj(residual) * direction))
-
-    for iteration in range(max_iter + 1):
-        res.grad_norm.append(la.norm(residual))
-        res.jac = -residual.reshape(x0.shape)
-        if calc_objv:
-            res.fun = value_residual(point, residual)
-        res.time.append(time.time())
-
-        if iteration > 0 and callback is not None:
-            callback(res)
-
-        # Stopping condition
-        if delta == 0 or converged(res, tol, iteration, min_iter):
-            res.success = True
-            res.status = 0
-            break
-
-        if iteration == max_iter:
-            break
-
-        hessp = hessian(direction)
-
-        # s = rᵀr / dᵀAd
-        # Optimal step
-        step = delta / np.sum(np.real(np.conj(direction) * hessp))
-
-        # Descent x^(i+1) = x^(i) + s*d
-        point += step * direction
-
-        res.diff.append(np.sum(np.abs(step * direction) ** 2))
-
-        # r^(i+1) = r^(i) - s * A·d
-        if iteration % 50 == 0:
-            residual = second_member - hessian(point)
-        else:
-            residual -= step * hessp
-
-        # Conjugate direction with preconditionner
-        secant = vect_call(precond, residual, x0.shape)
-        delta_old = delta
-        delta = np.sum(np.real(np.conj(residual) * secant))
-        direction = secant + (delta / delta_old) * direction
-
-    close_result(res)
-
-    return res
+    return _cg(
+        hessian,
+        sum(qobjv.VtB_data for qobjv in objv_list),
+        x0,
+        tol=tol,
+        max_iter=max_iter,
+        min_iter=min_iter,
+        precond=precond,
+        callback=callback,
+        calc_objv=calc_objv,
+        constant=sum(c.constant for c in objv_list),
+        hdot_shape=hdot_shape,
+    )
 
 
 def pcg(  # pylint: disable=too-many-locals
@@ -583,6 +524,43 @@ def pcg(  # pylint: disable=too-many-locals
 
     """
 
+    def hessian(arr):
+        return vect_call(normalp, arr, x0.shape)
+
+    return _cg(
+        hessian,
+        secondm,
+        x0,
+        tol=tol,
+        max_iter=max_iter,
+        min_iter=min_iter,
+        precond=precond,
+        callback=callback,
+        calc_objv=True,
+        constant=0,
+        hdot_shape=hdot_shape,
+    )
+
+
+def _cg(  # pylint: disable=too-many-arguments,too-many-locals
+    hessian: Callable[[array], array],
+    secondm: array,
+    x0: array,  # pylint: disable=invalid-name
+    tol: float,
+    max_iter: int,
+    min_iter: int,
+    precond: Optional[Callable[[array], array]],
+    callback: Optional[Callable[[OptimizeResult], None]],
+    calc_objv: bool,
+    constant: float,
+    hdot_shape: Optional[tuple[int, ...]],
+) -> OptimizeResult:
+    """Preconditioned conjugate gradient shared by `lcg` and `pcg`.
+
+    `hessian` applies `A` to a column vector and returns a column vector. The
+    objective value `½ xᵀAx - xᵀb + c` is computed only if `calc_objv` is True,
+    with `c = constant`, or without `c` if `hdot_shape` is given.
+    """
     if precond is None:
         precond = lambda x: x
     res = OptimizeResult()
@@ -592,9 +570,6 @@ def pcg(  # pylint: disable=too-many-locals
 
     second_member = np.reshape(secondm, (-1, 1))
 
-    def hessian(arr):
-        return vect_call(normalp, arr, x0.shape)
-
     def value_residual(arr, residual):
         arr = np.reshape(arr, x0.shape)
         residual = np.reshape(residual, x0.shape)
@@ -603,8 +578,8 @@ def pcg(  # pylint: disable=too-many-locals
                 np.real(
                     np.sum(np.conj(arr) * (-second_member.reshape(x0.shape) - residual))
                 )
-                / 2
-            )
+                + constant
+            ) / 2
         return hdot(arr, -second_member.reshape(x0.shape) - residual, hdot_shape) / 2
 
     # Gradient at current x0
@@ -615,7 +590,8 @@ def pcg(  # pylint: disable=too-many-locals
     for iteration in range(max_iter + 1):
         res.grad_norm.append(la.norm(residual))
         res.jac = -residual.reshape(x0.shape)
-        res.fun = value_residual(point, residual)
+        if calc_objv:
+            res.fun = value_residual(point, residual)
         res.time.append(time.time())
 
         if iteration > 0 and callback is not None:
