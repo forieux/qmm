@@ -1,5 +1,5 @@
 # Q-MM: A Python Quadratic Majorization Minimization toolbox
-# Copyright (C) 2021-2024 François Orieux <francois.orieux@universite-paris-saclay.fr>
+# Copyright (C) 2021-2026 François Orieux <francois.orieux@universite-paris-saclay.fr>
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
