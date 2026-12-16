@@ -12,7 +12,7 @@ maintainers = [
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 keywords = ["optimization", "MM", "surrogate", "criterion", "objective", "learning"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -22,9 +22,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -32,7 +29,7 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
     "Typing :: Typed",
 ]
-dependencies = ["numpy>=1.19,<3.0"]
+dependencies = ["numpy>=1.26,<3.0"]
 
 [project.urls]
 Homepage = "https://qmm.readthedocs.io/en/stable/"
@@ -45,9 +42,9 @@ Repository = "https://github.com/forieux/qmm/"
 test = ["pytest>=7"]
 lint = ["ruff", "pylint", "mypy"]
 docs = [
-    "sphinx>=8,<10; python_version >= '3.11'",
-    "sphinx-autodoc-typehints>=2; python_version >= '3.11'",
-    "sphinx-rtd-theme>=3; python_version >= '3.11'",
+    "sphinx>=8,<10",
+    "sphinx-autodoc-typehints>=2",
+    "sphinx-rtd-theme>=3",
 ]
 demo = ["matplotlib", "scipy>=1.11", "pooch", "udft"]
 dev = [
@@ -89,12 +86,13 @@ filterwarnings = ["error::DeprecationWarning"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py39"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "NPY", "RUF013"]
 # E501: left to the formatter. E731: `precond = lambda x: x` is clear enough.
-ignore = ["E501", "E731"]
+# B905: `zip` without `strict`.
+ignore = ["B905", "E501", "E731"]
 
 [tool.ruff.lint.per-file-ignores]
 "qmm/{__init__,qmm}.py" = ["F403"]

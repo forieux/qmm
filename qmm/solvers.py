@@ -19,7 +19,7 @@
 import time
 from contextlib import contextmanager
 from functools import wraps
-from typing import Callable, Optional, Sequence, cast
+from typing import Callable, Sequence, cast
 
 import numpy as np  # type: ignore
 import numpy.linalg as la  # type: ignore
@@ -138,8 +138,8 @@ def mmmg(  # pylint: disable=too-many-locals
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Optional[Callable[[array], array]] = None,
-    callback: Optional[Callable[[OptimizeResult], None]] = None,
+    precond: Callable[[array], array] | None = None,
+    callback: Callable[[OptimizeResult], None] | None = None,
     calc_objv: bool = False,
 ) -> OptimizeResult:
     r"""The Majorize-Minimize Memory Gradient (`3MG`) algorithm.
@@ -252,8 +252,8 @@ def mmcg(  # pylint: disable=too-many-locals
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Optional[Callable[[array], array]] = None,
-    callback: Optional[Callable[[OptimizeResult], None]] = None,
+    precond: Callable[[array], array] | None = None,
+    callback: Callable[[OptimizeResult], None] | None = None,
     calc_objv: bool = False,
 ) -> OptimizeResult:
     """The Majorize-Minimize Conjugate Gradient (MM-CG) algorithm.
@@ -366,10 +366,10 @@ def lcg(  # pylint: disable=too-many-locals
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Optional[Callable[[array], array]] = None,
-    callback: Optional[Callable[[OptimizeResult], None]] = None,
+    precond: Callable[[array], array] | None = None,
+    callback: Callable[[OptimizeResult], None] | None = None,
     calc_objv: bool = False,
-    hdot_shape: Optional[tuple[int, ...]] = None,
+    hdot_shape: tuple[int, ...] | None = None,
 ) -> OptimizeResult:
     """Linear Conjugate Gradient (CG) algorithm.
 
@@ -438,9 +438,9 @@ def pcg(  # pylint: disable=too-many-locals
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Optional[Callable[[array], array]] = None,
-    callback: Optional[Callable[[OptimizeResult], None]] = None,
-    hdot_shape: Optional[tuple[int, ...]] = None,
+    precond: Callable[[array], array] | None = None,
+    callback: Callable[[OptimizeResult], None] | None = None,
+    hdot_shape: tuple[int, ...] | None = None,
 ) -> OptimizeResult:
     r"""Preconditioned Conjugate Gradient (CG) algorithm.
 
@@ -518,11 +518,11 @@ def _cg(  # pylint: disable=too-many-arguments,too-many-locals
     tol: float,
     max_iter: int,
     min_iter: int,
-    precond: Optional[Callable[[array], array]],
-    callback: Optional[Callable[[OptimizeResult], None]],
+    precond: Callable[[array], array] | None,
+    callback: Callable[[OptimizeResult], None] | None,
     calc_objv: bool,
     constant: float,
-    hdot_shape: Optional[tuple[int, ...]],
+    hdot_shape: tuple[int, ...] | None,
 ) -> OptimizeResult:
     """Preconditioned conjugate gradient shared by `lcg` and `pcg`.
 

@@ -92,7 +92,7 @@ uv add qmm
 More options are described in the
 [documentation](https://qmm.readthedocs.io/en/stable/index.html).
 
-Q-MM only depends on `numpy` and requires Python 3.9 or later.
+Q-MM only depends on `numpy` and requires Python 3.12 or later.
 
 Example
 -------
@@ -102,7 +102,7 @@ is to implement the operators `V` and the adjoint `Vᵀ` as callable
 (function or methods). The user is in charge of these operators and
 these callable must accept a unique Numpy array `x` and a unique return
 value
-([partial](https://docs.python.org/fr/3.9/library/functools.html#functools.partial)
+([partial](https://docs.python.org/3/library/functools.html#functools.partial)
 in the `functools` module in the standard library is usefull here).
 There is no constraints on the shape, everything is vectorized
 internally.

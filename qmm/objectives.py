@@ -18,7 +18,7 @@
 
 import abc
 import collections.abc
-from typing import Callable, MutableSequence, Optional, Sequence, Union, cast
+from typing import Callable, MutableSequence, Sequence, cast
 
 import numpy as np  # type: ignore
 from numpy import ndarray as array
@@ -34,7 +34,7 @@ __all__ = [
     "Vmax",
 ]
 
-ArrOrSeq = Union[array, Sequence[array]]
+type ArrOrSeq = array | Sequence[array]
 
 
 def check_not_list(out: ArrOrSeq) -> array:
@@ -223,7 +223,7 @@ class BaseObjective(abc.ABC):
     def __call__(self, point: array) -> float:
         return self.value(point)
 
-    def __add__(self, objv: Union["BaseObjective", "MixedObjective"]):
+    def __add__(self, objv: "BaseObjective | MixedObjective"):
         return MixedObjective([self]).__add__(objv)
 
     def __radd__(self, objv: int):
@@ -291,7 +291,7 @@ class MixedObjective(collections.abc.MutableSequence):
     def __call__(self, point: array) -> float:
         return self.value(point)
 
-    def __add__(self, objv: Union["BaseObjective", "MixedObjective"]):
+    def __add__(self, objv: "BaseObjective | MixedObjective"):
         """Return a new flat `MixedObjective`, operands are not modified."""
         if isinstance(objv, BaseObjective):
             return MixedObjective([*self._objv_list, objv])
@@ -307,7 +307,7 @@ class MixedObjective(collections.abc.MutableSequence):
 
     # Unlike a list, `+=` takes an objective, not any iterable
     def __iadd__(  # type: ignore[override]
-        self, objv: Union["BaseObjective", "MixedObjective"]
+        self, objv: "BaseObjective | MixedObjective"
     ):
         """Add in place to this `MixedObjective`."""
         if isinstance(objv, BaseObjective):
@@ -342,7 +342,7 @@ class Objective(BaseObjective):
         operator: Callable[[array], ArrOrSeq],
         adjoint: Callable[[ArrOrSeq], array],
         loss: "Loss",
-        data: Optional[ArrOrSeq] = None,
+        data: ArrOrSeq | None = None,
         hyper: float = 1,
         name: str = "",
     ):
@@ -391,7 +391,7 @@ class Objective(BaseObjective):
             )
             self._op: Callable[[array], ArrOrSeq] = stacked.operator
             self._adj: Callable[[array], array] = stacked.adjoint
-            self.data: Union[ArrOrSeq, float] = stacked.list2vec(data)
+            self.data: ArrOrSeq | float = stacked.list2vec(data)
         else:
             self._op = operator
             self._adj = adjoint
@@ -493,10 +493,10 @@ class QuadObjective(BaseObjective):
         self,
         operator: Callable[[array], ArrOrSeq],
         adjoint: Callable[[ArrOrSeq], array],
-        hessp: Optional[Callable[[array], array]] = None,
-        data: Optional[array] = None,
+        hessp: Callable[[array], array] | None = None,
+        data: array | None = None,
         hyper: float = 1,
-        invcovp: Optional[Callable[[array], array]] = None,
+        invcovp: Callable[[array], array] | None = None,
         name: str = "",
     ):
         """A quadratic objective `½ μ ||Vx - ω||²_B`
@@ -535,7 +535,7 @@ class QuadObjective(BaseObjective):
 
         self._unvec_op = operator
         if isinstance(data, list):
-            self._stacked: Optional[Stacked] = Stacked(
+            self._stacked: Stacked | None = Stacked(
                 operator, adjoint, [dat.shape for dat in data]
             )
             self._op: Callable = self._stacked.operator
@@ -562,9 +562,9 @@ class QuadObjective(BaseObjective):
 
         if data is None:
             # b = μ VᵀBω
-            self._vtb_data: Optional[Union[array, float]] = 0
+            self._vtb_data: array | float | None = 0
             # c = μ ωᵀBω
-            self._cst: Optional[float] = 0
+            self._cst: float | None = 0
         else:
             # Lazy computation of second term b and constant c
             self._vtb_data = None

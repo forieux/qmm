@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Removed
+- Support of Python before 3.12 and NumPy before 1.26.
 - The `qmm.operators` module (`Conv2`, `Diff`, `ir2fr`, `dft2`...), not used by
   the algorithms. `demo.py` has examples of operators as plain functions. Use
   `aljabr` instead.

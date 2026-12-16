@@ -1,7 +1,7 @@
 Installation
 ============
 
-Q-MM only depends on ``numpy`` and requires Python 3.9 or later. Install it with
+Q-MM only depends on ``numpy`` and requires Python 3.12 or later. Install it with
 ``pip``
 
 .. code-block:: sh
