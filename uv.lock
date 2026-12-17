@@ -1386,6 +1386,7 @@ name = "qmm"
 version = "0.20.2"
 source = { editable = "." }
 dependencies = [
+    { name = "array-api-compat" },
     { name = "numpy" },
 ]
 
@@ -1427,7 +1428,10 @@ test = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "numpy", specifier = ">=1.26,<3.0" }]
+requires-dist = [
+    { name = "array-api-compat", specifier = ">=1.11.2,<2" },
+    { name = "numpy", specifier = ">=1.26,<3.0" },
+]
 
 [package.metadata.requires-dev]
 demo = [

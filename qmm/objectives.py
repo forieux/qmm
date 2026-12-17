@@ -21,8 +21,8 @@ import collections.abc
 from typing import Callable, MutableSequence, Sequence, cast
 
 import numpy as np  # type: ignore
-from numpy import ndarray as array
 
+from ._array import Array
 from .losses import Loss
 
 __all__ = [
@@ -34,17 +34,17 @@ __all__ = [
     "Vmax",
 ]
 
-type ArrOrSeq = array | Sequence[array]
+type ArrOrSeq = Array | Sequence[Array]
 
 
-def check_not_list(out: ArrOrSeq) -> array:
+def check_not_list(out: ArrOrSeq) -> Array:
     """Return `out`, an operator output, or raise if it is a list of array"""
     if isinstance(out, list):
         raise TypeError(
             "An operator that returns a list requires `data` as a list of array. "
             "Otherwise, use one objective for each output."
         )
-    return cast(array, out)
+    return cast(Array, out)
 
 
 class Stacked:
@@ -81,8 +81,8 @@ class Stacked:
 
     def __init__(
         self,
-        operator: Callable[[array], Sequence[array]],
-        adjoint: Callable[[Sequence[array]], array],
+        operator: Callable[[Array], Sequence[Array]],
+        adjoint: Callable[[Sequence[Array]], Array],
         shapes: list[tuple[int]],
     ):
         """A wrapper for list of array feature.
@@ -102,22 +102,22 @@ class Stacked:
         self._idx = np.cumsum([0] + [np.prod(shape) for shape in shapes])
 
     @staticmethod
-    def list2vec(arr_list: Sequence[array]) -> array:
+    def list2vec(arr_list: Sequence[Array]) -> Array:
         """Vectorize a list of array."""
         return np.vstack([arr.reshape((-1, 1)) for arr in arr_list])
 
-    def vec2list(self, arr: array) -> list[array]:
+    def vec2list(self, arr: Array) -> list[Array]:
         """De-vectorize to a list of array."""
         return [
             np.reshape(arr[self._idx[i] : self._idx[i + 1]], shape)
             for i, shape in enumerate(self.shapes)
         ]
 
-    def operator(self, point: array) -> array:
+    def operator(self, point: Array) -> Array:
         """Return `Vx` as array."""
         return self.list2vec(self._operator(point))
 
-    def adjoint(self, point: array) -> array:
+    def adjoint(self, point: Array) -> Array:
         """Return `Vᵀx` from array."""
         return self._adjoint(self.vec2list(point))
 
@@ -156,28 +156,28 @@ class BaseObjective(abc.ABC):
         return self._hyper
 
     @abc.abstractmethod
-    def operator(self, point: array) -> array:
+    def operator(self, point: Array) -> Array:
         """Compute the output of `Vx`."""
         return NotImplemented
 
     @abc.abstractmethod
-    def value(self, point: array) -> float:
+    def value(self, point: Array) -> float:
         """Compute the value at current point."""
         return NotImplemented
 
     @abc.abstractmethod
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         """Compute the gradient at current point."""
         return NotImplemented
 
-    def val_grad(self, point: array) -> tuple[float, array]:
+    def val_grad(self, point: Array) -> tuple[float, Array]:
         """Compute and return the value and gradient at current point."""
         grad = self.gradient(point)
         val = self.value(point)
         return val, grad
 
     @abc.abstractmethod
-    def norm_mat_major(self, vecs: array, point: array) -> array:
+    def norm_mat_major(self, vecs: Array, point: Array) -> Array:
         """Return the normal matrix of the quadratic major function.
 
         Given vectors `W = V·S`, return `μ Wᵀ·diag(b)·W`
@@ -199,7 +199,7 @@ class BaseObjective(abc.ABC):
         """
         return NotImplemented
 
-    def grad_major(self, point: array) -> tuple[array, Callable[[array], array]]:
+    def grad_major(self, point: Array) -> tuple[Array, Callable[[Array], Array]]:
         """Return the gradient and the normal matrix function of the major.
 
         `mmmg` and `mmcg` call this method once per iteration. The default calls
@@ -220,7 +220,7 @@ class BaseObjective(abc.ABC):
         """
         return self.gradient(point), lambda vecs: self.norm_mat_major(vecs, point)
 
-    def __call__(self, point: array) -> float:
+    def __call__(self, point: Array) -> float:
         return self.value(point)
 
     def __add__(self, objv: "BaseObjective | MixedObjective"):
@@ -273,22 +273,22 @@ class MixedObjective(collections.abc.MutableSequence):
     def insert(self, index, value):
         return self._objv_list.insert(index, value)
 
-    def value(self, point: array) -> float:
+    def value(self, point: Array) -> float:
         """The value J(x)"""
         return sum(o.value(point) for o in self._objv_list)
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         """The gradient ∇J(x)"""
-        return cast(array, sum(o.gradient(point) for o in self._objv_list))
+        return cast(Array, sum(o.gradient(point) for o in self._objv_list))
 
-    def val_grad(self, point: array) -> tuple[float, array]:
+    def val_grad(self, point: Array) -> tuple[float, Array]:
         """Compute and return the value and gradient at current point."""
         vals_grads = [o.val_grad(point) for o in self._objv_list]
         val = sum(val for val, _ in vals_grads)
-        grad = cast(array, sum(grad for _, grad in vals_grads))
+        grad = cast(Array, sum(grad for _, grad in vals_grads))
         return val, grad
 
-    def __call__(self, point: array) -> float:
+    def __call__(self, point: Array) -> float:
         return self.value(point)
 
     def __add__(self, objv: "BaseObjective | MixedObjective"):
@@ -339,8 +339,8 @@ class Objective(BaseObjective):
 
     def __init__(  # pylint: disable=too-many-arguments
         self,
-        operator: Callable[[array], ArrOrSeq],
-        adjoint: Callable[[ArrOrSeq], array],
+        operator: Callable[[Array], ArrOrSeq],
+        adjoint: Callable[[ArrOrSeq], Array],
         loss: "Loss",
         data: ArrOrSeq | None = None,
         hyper: float = 1,
@@ -385,12 +385,12 @@ class Objective(BaseObjective):
         if isinstance(data, list):
             # With `data` as a list, `operator` returns a list
             stacked = Stacked(
-                cast(Callable[[array], Sequence[array]], operator),
+                cast(Callable[[Array], Sequence[Array]], operator),
                 adjoint,
                 [dat.shape for dat in data],
             )
-            self._op: Callable[[array], ArrOrSeq] = stacked.operator
-            self._adj: Callable[[array], array] = stacked.adjoint
+            self._op: Callable[[Array], ArrOrSeq] = stacked.operator
+            self._adj: Callable[[Array], Array] = stacked.adjoint
             self.data: ArrOrSeq | float = stacked.list2vec(data)
         else:
             self._op = operator
@@ -399,10 +399,10 @@ class Objective(BaseObjective):
 
         self.loss = loss
 
-    def operator(self, point: array) -> array:
+    def operator(self, point: Array) -> Array:
         return check_not_list(self._op(point))
 
-    def value(self, point: array) -> float:
+    def value(self, point: Array) -> float:
         """The value of the objective function at given point
 
         Return `μ ψ(Vx - ω)`.
@@ -410,19 +410,19 @@ class Objective(BaseObjective):
         self.lastv = self.hyper * np.sum(self.loss(self.operator(point) - self.data))
         return self.lastv
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         """The gradient at given point
 
         Return `μ Vᵀφ'(Vx - ω)`.
         """
         return self._gradient(self.operator(point) - self.data)
 
-    def _gradient(self, residual: array) -> array:
+    def _gradient(self, residual: Array) -> Array:
         if self.calc_objv:
             self.lastgv = self.hyper * np.sum(self.loss(residual))
         return self.hyper * self._adj(self.loss.gradient(residual))
 
-    def val_grad(self, point: array) -> tuple[float, array]:
+    def val_grad(self, point: Array) -> tuple[float, Array]:
         """Compute and return the value and gradient at current point.
 
         `V` is applied once."""
@@ -432,7 +432,7 @@ class Objective(BaseObjective):
             self.lastgv = self.lastv
         return self.lastv, self.hyper * self._adj(self.loss.gradient(residual))
 
-    def grad_major(self, point: array) -> tuple[array, Callable[[array], array]]:
+    def grad_major(self, point: Array) -> tuple[Array, Callable[[Array], Array]]:
         """Return the gradient and the normal matrix function of the major.
 
         `V` is applied once. See `BaseObjective.grad_major`."""
@@ -440,13 +440,13 @@ class Objective(BaseObjective):
         coeffs = self.loss.gr_coeffs(residual)
         return self._gradient(residual), lambda vecs: self._norm_mat(vecs, coeffs)
 
-    def norm_mat_major(self, vecs: array, point: array) -> array:
+    def norm_mat_major(self, vecs: Array, point: Array) -> Array:
         return self._norm_mat(vecs, self.gr_coeffs(point))
 
-    def _norm_mat(self, vecs: array, coeffs: array) -> array:
+    def _norm_mat(self, vecs: Array, coeffs: Array) -> Array:
         return self.hyper * np.real(np.conj(vecs.T) @ (coeffs.reshape((-1, 1)) * vecs))
 
-    def gr_coeffs(self, point: array) -> array:
+    def gr_coeffs(self, point: Array) -> Array:
         """The Geman & Reynolds coefficients at given point
 
         Given `x` return `φ'(Vx - ω) / (Vx - ω)`.
@@ -454,7 +454,7 @@ class Objective(BaseObjective):
         obj = self.operator(point) - self.data
         return self.loss.gr_coeffs(obj)
 
-    def gy_coeffs(self, point: array) -> array:
+    def gy_coeffs(self, point: Array) -> Array:
         """The Geman & Yang coefficients at given point
 
         Given `x` return `Vx - φ'(Vx - ω)`.
@@ -491,12 +491,12 @@ class QuadObjective(BaseObjective):
 
     def __init__(  # pylint: disable=too-many-arguments
         self,
-        operator: Callable[[array], ArrOrSeq],
-        adjoint: Callable[[ArrOrSeq], array],
-        hessp: Callable[[array], array] | None = None,
-        data: array | None = None,
+        operator: Callable[[Array], ArrOrSeq],
+        adjoint: Callable[[ArrOrSeq], Array],
+        hessp: Callable[[Array], Array] | None = None,
+        data: Array | None = None,
         hyper: float = 1,
-        invcovp: Callable[[array], array] | None = None,
+        invcovp: Callable[[Array], Array] | None = None,
         name: str = "",
     ):
         """A quadratic objective `½ μ ||Vx - ω||²_B`
@@ -562,7 +562,7 @@ class QuadObjective(BaseObjective):
 
         if data is None:
             # b = μ VᵀBω
-            self._vtb_data: array | float | None = 0
+            self._vtb_data: Array | float | None = 0
             # c = μ ωᵀBω
             self._cst: float | None = 0
         else:
@@ -592,10 +592,10 @@ class QuadObjective(BaseObjective):
                 )
         return self._cst
 
-    def operator(self, point: array) -> array:
+    def operator(self, point: Array) -> Array:
         return check_not_list(self._op(point))
 
-    def value(self, point: array) -> float:
+    def value(self, point: Array) -> float:
         """The value of the objective function at given point
 
         Return `½ μ ||Vx - ω||²_B`.
@@ -617,7 +617,7 @@ class QuadObjective(BaseObjective):
         ) / 2
         return self.lastv
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         """The gradient at given point
 
         Return `∇ = μ (Qx - b) = μ VᵀB(Vx - ω)`.
@@ -633,7 +633,7 @@ class QuadObjective(BaseObjective):
         self.lastgv = self.value_hessp(point, hessp)
         return hessp - self.VtB_data
 
-    def val_grad(self, point: array) -> tuple[float, array]:
+    def val_grad(self, point: Array) -> tuple[float, Array]:
         """Compute and return the value and gradient at current point.
 
         The value comes from the gradient computation, without applying `V`
@@ -666,7 +666,7 @@ class QuadObjective(BaseObjective):
             + self.constant
         ) / 2
 
-    def norm_mat_major(self, vecs: array, point: array) -> array:
+    def norm_mat_major(self, vecs: Array, point: Array) -> Array:
         """Return `μ WᵀBW`"""
         if not self._metric:
             return self.hyper * np.real(np.conj(vecs.T) @ vecs)
@@ -720,21 +720,21 @@ class Vmin(BaseObjective):
         super().__init__(hyper=hyper, name=name)
         self.vmin = vmin
 
-    def operator(self, point: array) -> array:
+    def operator(self, point: Array) -> Array:
         """Return `x`: the quadratic majorant `½ μ ||x - x₀||²` is in `x`."""
         return point
 
-    def value(self, point: array) -> float:
+    def value(self, point: Array) -> float:
         """Return the value at current point."""
         return self.hyper * np.sum((point[point <= self.vmin] - self.vmin) ** 2) / 2
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         idx = point <= self.vmin
         if self.calc_objv:
             self.lastgv = self.hyper * np.sum((point[idx] - self.vmin) ** 2) / 2
         return self.hyper * np.where(idx, point - self.vmin, 0)
 
-    def norm_mat_major(self, vecs: array, point: array) -> array:
+    def norm_mat_major(self, vecs: Array, point: Array) -> Array:
         return self.hyper * np.real(np.conj(vecs.T) @ vecs)
 
 
@@ -768,19 +768,19 @@ class Vmax(BaseObjective):
         super().__init__(hyper=hyper, name=name)
         self.vmax = vmax
 
-    def operator(self, point: array) -> array:
+    def operator(self, point: Array) -> Array:
         """Return `x`: the quadratic majorant `½ μ ||x - x₀||²` is in `x`."""
         return point
 
-    def value(self, point: array) -> float:
+    def value(self, point: Array) -> float:
         """Return the value at current point."""
         return self.hyper * np.sum((point[point >= self.vmax] - self.vmax) ** 2) / 2
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         idx = point >= self.vmax
         if self.calc_objv:
             self.lastgv = self.hyper * np.sum((point[idx] - self.vmax) ** 2) / 2
         return self.hyper * np.where(idx, point - self.vmax, 0)
 
-    def norm_mat_major(self, vecs: array, point: array) -> array:
+    def norm_mat_major(self, vecs: Array, point: Array) -> Array:
         return self.hyper * np.real(np.conj(vecs.T) @ vecs)

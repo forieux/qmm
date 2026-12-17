@@ -18,8 +18,7 @@
 
 import abc
 
-import numpy as np  # type: ignore
-from numpy import ndarray as array
+from ._array import Array, namespace
 
 __all__ = [
     "Loss",
@@ -62,41 +61,41 @@ class Loss(abc.ABC):
         self.coercive = coercive
 
     @abc.abstractmethod
-    def value(self, point: array) -> array:
+    def value(self, point: Array) -> Array:
         """The value `φ(·)` at given point."""
         return NotImplemented
 
     @abc.abstractmethod
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         """The gradient `φ'(·)` at given point."""
         return NotImplemented
 
-    def gr_coeffs(self, point: array) -> array:
+    def gr_coeffs(self, point: Array) -> Array:
         """The Geman & Reynolds `φ'(·)/·` coefficients at given point."""
-        aux = self.inf * np.ones_like(point, dtype=np.result_type(point, float))
-        idx = point != 0
-        aux[idx] = self.gradient(point[idx]) / point[idx]
-        return aux
+        xp = namespace(point)
+        # 1 instead of 0, to divide without warning
+        safe = xp.where(point == 0, 1.0, point)
+        return xp.where(point == 0, self.inf, self.gradient(safe) / safe)
 
-    def gy_coeffs(self, point: array) -> array:
+    def gy_coeffs(self, point: Array) -> Array:
         """The Geman & Yang `· - φ'(·)` coefficients at given point."""
         return point - self.gradient(point)
 
-    def gr_sup(self, point: array) -> array:
+    def gr_sup(self, point: Array) -> Array:
         """The Geman & Reynolds `ψ(u)` sup.
 
         ψ(u) = sup_x φ(x) - u x^2 / 2
         """
         raise NotImplementedError
 
-    def gy_sup(self, point: array) -> array:
+    def gy_sup(self, point: Array) -> Array:
         """The Geman & Yang `ξ(u)` sup.
 
         ξ(u) = sup_x φ(x) - (x - u)^2 / 2
         """
         raise NotImplementedError
 
-    def __call__(self, point: array) -> array:
+    def __call__(self, point: Array) -> Array:
         """The value at given point."""
         return self.value(point)
 
@@ -113,10 +112,10 @@ class Square(Loss):
         """The Square loss `φ(u) = ½ u²`."""
         super().__init__(inf=1, convex=True, coercive=True)
 
-    def value(self, point: array) -> array:
+    def value(self, point: Array) -> Array:
         return point**2 / 2
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         return point
 
     def __repr__(self):
@@ -142,21 +141,23 @@ class Huber(Loss):
         super().__init__(inf=1, convex=True, coercive=True)
         self.delta = delta
 
-    def value(self, point: array) -> array:
-        return np.where(
-            np.abs(point) <= self.delta,
-            point**2 / 2,
-            self.delta * (np.abs(point) - self.delta / 2),
+    def value(self, point: Array) -> Array:
+        aux = abs(point)
+        xp = namespace(point)
+        return xp.where(
+            aux <= self.delta, point**2 / 2, self.delta * (aux - self.delta / 2)
         )
 
-    def gradient(self, point: array) -> array:
-        return np.where(np.abs(point) <= self.delta, point, self.delta * np.sign(point))
+    def gradient(self, point: Array) -> Array:
+        xp = namespace(point)
+        return self.delta * point / xp.maximum(abs(point), self.delta)
 
-    def gy_sup(self, point: array) -> array:
-        return self.delta * np.abs(point)
+    def gy_sup(self, point: Array) -> Array:
+        return self.delta * abs(point)
 
-    def gr_sup(self, point: array) -> array:
-        return self.delta**2 * np.maximum(1 / (2 * point) - 1 / 2, 0)
+    def gr_sup(self, point: Array) -> Array:
+        xp = namespace(point)
+        return self.delta**2 * xp.maximum(1 / (2 * point) - 1 / 2, 0.0)
 
     def __repr__(self):
         return f"""{type(self)}
@@ -186,11 +187,13 @@ class Hyperbolic(Loss):
         super().__init__(inf=1, convex=True, coercive=True)
         self.delta = delta
 
-    def value(self, point: array) -> array:
-        return self.delta**2 * (np.sqrt(1 + (point**2) / (self.delta**2)) - 1)
+    def value(self, point: Array) -> Array:
+        xp = namespace(point)
+        return self.delta**2 * (xp.sqrt(1 + (point**2) / (self.delta**2)) - 1)
 
-    def gradient(self, point: array) -> array:
-        return point / np.sqrt(1 + (point**2) / self.delta**2)
+    def gradient(self, point: Array) -> Array:
+        xp = namespace(point)
+        return point / xp.sqrt(1 + (point**2) / self.delta**2)
 
     def __repr__(self):
         return f"""{type(self)}
@@ -218,10 +221,11 @@ class HebertLeahy(Loss):
         super().__init__(inf=2 / delta**2, convex=False, coercive=True)
         self.delta = delta
 
-    def value(self, point: array) -> array:
-        return np.log(1 + point**2 / self.delta**2)
+    def value(self, point: Array) -> Array:
+        xp = namespace(point)
+        return xp.log(1 + point**2 / self.delta**2)
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         return 2 * point / (self.delta**2 + point**2)
 
     def __repr__(self):
@@ -249,10 +253,10 @@ class GemanMcClure(Loss):
         super().__init__(1 / (delta**2), convex=False, coercive=False)
         self.delta = delta
 
-    def value(self, point: array) -> array:
+    def value(self, point: Array) -> Array:
         return point**2 / (2 * self.delta**2 + point**2)
 
-    def gradient(self, point: array) -> array:
+    def gradient(self, point: Array) -> Array:
         return 4 * point * self.delta**2 / (2 * self.delta**2 + point**2) ** 2
 
     def __repr__(self):
@@ -280,11 +284,13 @@ class TruncSquareApprox(Loss):
         super().__init__(inf=1 / (delta**2), convex=False, coercive=False)
         self.delta = delta
 
-    def value(self, point: array) -> array:
-        return 1 - np.exp(-(point**2) / (2 * self.delta**2))
+    def value(self, point: Array) -> Array:
+        xp = namespace(point)
+        return 1 - xp.exp(-(point**2) / (2 * self.delta**2))
 
-    def gradient(self, point: array) -> array:
-        return point / (self.delta**2) * np.exp(-(point**2) / (2 * self.delta**2))
+    def gradient(self, point: Array) -> Array:
+        xp = namespace(point)
+        return point / (self.delta**2) * xp.exp(-(point**2) / (2 * self.delta**2))
 
     def __repr__(self):
         return f"""{type(self)}

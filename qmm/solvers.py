@@ -23,8 +23,8 @@ from typing import Callable, Sequence, cast
 
 import numpy as np  # type: ignore
 import numpy.linalg as la  # type: ignore
-from numpy import ndarray as array
 
+from ._array import Array
 from .objectives import BaseObjective, QuadObjective
 
 __all__ = [
@@ -134,11 +134,11 @@ class OptimizeResult(dict):  # pylint: disable=too-many-instance-attributes
 
 def mmmg(  # pylint: disable=too-many-locals
     objv_list: Sequence["BaseObjective"],
-    x0: array,  # pylint: disable=invalid-name
+    x0: Array,  # pylint: disable=invalid-name
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Callable[[array], array] | None = None,
+    precond: Callable[[Array], Array] | None = None,
     callback: Callable[[OptimizeResult], None] | None = None,
     calc_objv: bool = False,
 ) -> OptimizeResult:
@@ -248,11 +248,11 @@ def mmmg(  # pylint: disable=too-many-locals
 
 def mmcg(  # pylint: disable=too-many-locals
     objv_list: Sequence["BaseObjective"],
-    x0: array,  # pylint: disable=invalid-name
+    x0: Array,  # pylint: disable=invalid-name
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Callable[[array], array] | None = None,
+    precond: Callable[[Array], Array] | None = None,
     callback: Callable[[OptimizeResult], None] | None = None,
     calc_objv: bool = False,
 ) -> OptimizeResult:
@@ -362,11 +362,11 @@ def mmcg(  # pylint: disable=too-many-locals
 
 def lcg(  # pylint: disable=too-many-locals
     objv_list: Sequence["QuadObjective"],
-    x0: array,  # pylint: disable=invalid-name
+    x0: Array,  # pylint: disable=invalid-name
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Callable[[array], array] | None = None,
+    precond: Callable[[Array], Array] | None = None,
     callback: Callable[[OptimizeResult], None] | None = None,
     calc_objv: bool = False,
     hdot_shape: tuple[int, ...] | None = None,
@@ -432,13 +432,13 @@ def lcg(  # pylint: disable=too-many-locals
 
 
 def pcg(  # pylint: disable=too-many-locals
-    normalp: Callable[[array], array],
-    secondm: array,
-    x0: array,  # pylint: disable=invalid-name
+    normalp: Callable[[Array], Array],
+    secondm: Array,
+    x0: Array,  # pylint: disable=invalid-name
     tol: float = 1e-4,
     max_iter: int = 500,
     min_iter: int = 0,
-    precond: Callable[[array], array] | None = None,
+    precond: Callable[[Array], Array] | None = None,
     callback: Callable[[OptimizeResult], None] | None = None,
     hdot_shape: tuple[int, ...] | None = None,
 ) -> OptimizeResult:
@@ -512,13 +512,13 @@ def pcg(  # pylint: disable=too-many-locals
 
 
 def _cg(  # pylint: disable=too-many-arguments,too-many-locals
-    hessian: Callable[[array], array],
-    secondm: array,
-    x0: array,  # pylint: disable=invalid-name
+    hessian: Callable[[Array], Array],
+    secondm: Array,
+    x0: Array,  # pylint: disable=invalid-name
     tol: float,
     max_iter: int,
     min_iter: int,
-    precond: Callable[[array], array] | None,
+    precond: Callable[[Array], Array] | None,
     callback: Callable[[OptimizeResult], None] | None,
     calc_objv: bool,
     constant: float,
@@ -603,7 +603,7 @@ def _cg(  # pylint: disable=too-many-arguments,too-many-locals
     return res
 
 
-def hdot(arr1: np.ndarray, arr2: np.ndarray, inshape: tuple[int, ...]) -> float:
+def hdot(arr1: Array, arr2: Array, inshape: tuple[int, ...]) -> float:
     """Hermitian dot product xᴴc with x and c ∈ ℂ
 
     If x and c are Fourier transform of vector, compute the complexe dot product
@@ -623,7 +623,7 @@ def hdot(arr1: np.ndarray, arr2: np.ndarray, inshape: tuple[int, ...]) -> float:
     return float(np.real(dotprod))
 
 
-def init_point(x0: array) -> array:  # pylint: disable=invalid-name
+def init_point(x0: Array) -> Array:  # pylint: disable=invalid-name
     """Return `x0` as a new column vector, of floating type if it is not."""
     dtype = x0.dtype if np.issubdtype(x0.dtype, np.inexact) else float
     return np.array(x0, dtype=dtype, order="C").reshape((-1, 1))
@@ -663,20 +663,20 @@ def set_calc_objv(objv_list: Sequence["BaseObjective"], calc_objv: bool):
             objv.calc_objv = flag
 
 
-def vect_call(func: Callable[[array], array], point: array, shape: tuple) -> array:
+def vect_call(func: Callable[[Array], Array], point: Array, shape: tuple) -> Array:
     """Call func with point reshaped as shape and return vectorized output"""
     return np.reshape(func(np.reshape(point, shape)), (-1, 1))
 
 
 def vect_grad_major(
-    objv_list: Sequence["BaseObjective"], point: array, shape: tuple
-) -> tuple[array, list]:
+    objv_list: Sequence["BaseObjective"], point: Array, shape: tuple
+) -> tuple[Array, list]:
     """Return the sum of vectorized gradients and the majors of objectives."""
     grads, majors = zip(
         *(objv.grad_major(np.reshape(point, shape)) for objv in objv_list)
     )
     # No in-place sum: arrays returned by objectives must not be modified
-    grad = cast(array, sum(np.reshape(grad, (-1, 1)) for grad in grads))
+    grad = cast(Array, sum(np.reshape(grad, (-1, 1)) for grad in grads))
     return grad, list(majors)
 
 
@@ -697,11 +697,11 @@ def vectorize(shape: tuple) -> Callable:
 
     """
 
-    def decorator(func: Callable[[array], array]) -> Callable[[array], array]:
+    def decorator(func: Callable[[Array], Array]) -> Callable[[Array], Array]:
         """A decorator to vectorize input and output"""
 
         @wraps(func)
-        def wrapper(arr: array) -> array:
+        def wrapper(arr: Array) -> Array:
             return np.reshape(func(np.reshape(arr, shape)), (-1,))
 
         return wrapper

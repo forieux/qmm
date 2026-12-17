@@ -17,7 +17,7 @@ jobs:
       - run: uv lock --check
       - run: uvx ruff@0.17.3 check qmm tests demo.py
       - run: uvx ruff@0.17.3 format --check qmm tests demo.py
-      - run: uv run --no-project --with mypy==2.4.1 --with numpy==2.5.5 mypy qmm
+      - run: uv run --no-project --with mypy==2.4.1 --with numpy==2.5.5 --with array-api-compat==1.16.0 mypy qmm
 
   tests:
     runs-on: ubuntu-latest
@@ -35,4 +35,4 @@ jobs:
       - name: Run tests
         run: >-
           uv run --no-project --python ${{ matrix.python }}
-          --with "${{ matrix.numpy }}" --with pytest pytest
+          --with "${{ matrix.numpy }}" --with array-api-compat --with pytest pytest

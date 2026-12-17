@@ -1,6 +1,7 @@
 # This file is required since we use ReadTheDocs services.
 # If it is not used, feel free to delete it.
 
+array-api-compat
 numpy
 sphinx>=8,<10
 sphinx-autodoc-typehints>=2
