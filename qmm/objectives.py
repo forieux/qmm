@@ -265,7 +265,7 @@ class MixedObjective(collections.abc.MutableSequence):
 
     @property
     def lastv(self):
-        """Return the value of objectives obtained during gradient computation."""
+        """Return the sum of the last evaluated values of objectives."""
         return sum(o.lastv for o in self._objv_list)
 
     def __getitem__(self, key):

@@ -656,6 +656,14 @@ def test_calc_objv_is_restored(solver, flag, data):
     assert objv.calc_objv is flag
 
 
+@pytest.mark.parametrize("solver", [qmm.mmmg, qmm.mmcg, qmm.lcg], ids=name_of)
+def test_empty_list_of_objectives_raises(solver):
+    with pytest.raises(ValueError, match="at least one objective"):
+        solver([], np.zeros(N))
+    with pytest.raises(ValueError, match="at least one objective"):
+        solver(qmm.MixedObjective([]), np.zeros(N))
+
+
 @pytest.mark.parametrize("solver", MM_SOLVERS, ids=name_of)
 def test_calc_objv_is_restored_on_exception(solver, data):
     class Broken(qmm.QuadObjective):

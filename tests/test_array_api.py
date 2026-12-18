@@ -159,7 +159,11 @@ def test_pcg(xp):
     def run(xp):
         pb = Problem(xp)
         return qmm.pcg(
-            lambda x: pb.adjoint(pb.forward(x)), pb.adjoint(pb.data), pb.x0, tol=1e-9
+            lambda x: pb.adjoint(pb.forward(x)),
+            pb.adjoint(pb.data),
+            pb.x0,
+            max_iter=15,
+            tol=0,
         )
 
     check(run(xp), run(numpy_xp), xp, "float64")

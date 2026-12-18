@@ -432,6 +432,8 @@ def lcg(  # pylint: disable=too-many-locals
 
     """
 
+    if len(objv_list) == 0:
+        raise ValueError("`objv_list` must contain at least one objective")
     if not all(isinstance(objv, QuadObjective) for objv in objv_list):
         raise TypeError("lcg only supports `QuadObjective` objectives")
 
@@ -608,7 +610,7 @@ def _cg(  # pylint: disable=too-many-arguments,too-many-locals
         res.diff.append(float(rdot(move, move)))
 
         # r^(i+1) = r^(i) - s * A·d
-        if iteration % 50 == 0:
+        if (iteration + 1) % REFRESH == 0:
             residual = second_member - hessian(point)
         else:
             residual = residual - step * hessp
@@ -709,6 +711,8 @@ def _init_op_points(
     objv_list: Sequence["BaseObjective"], point: Array
 ) -> tuple[list, list]:
     """Return the vectorized `Vx` of objectives, and the shapes of `Vx`."""
+    if len(objv_list) == 0:
+        raise ValueError("`objv_list` must contain at least one objective")
     outs = [objv.operator(point) for objv in objv_list]
     return [vect(out) for out in outs], [out.shape for out in outs]
 
