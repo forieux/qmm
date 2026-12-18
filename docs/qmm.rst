@@ -219,7 +219,8 @@ Losses classes
 The class :class:`Loss` is an abstract base class and serves as the parent class
 for all losses. Currently, the provided concrete loss functions are
 :class:`Square`, :class:`Huber`, :class:`Hyperbolic`, :class:`HebertLeahy`,
-:class:`GemanMcClure`, and :class:`TruncSquareApprox`.
+:class:`GemanMcClure`, and :class:`TruncSquareApprox`. With JAX or PyTorch,
+:class:`JaxLoss` and :class:`TorchLoss` compute the derivative of any loss.
 
 .. note::
 
@@ -276,4 +277,14 @@ Truncated Square approximation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. autoclass:: TruncSquareApprox
+   :members:
+
+
+Any loss with JAX or PyTorch
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. autoclass:: JaxLoss
+   :members:
+
+.. autoclass:: TorchLoss
    :members:

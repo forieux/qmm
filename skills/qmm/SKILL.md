@@ -91,7 +91,8 @@ the units of `Vx − ω`: take it near the amplitude of the edges to keep.
 With a convex loss, J is convex and any minimizer the solver finds is global. With the
 others, the result depends on `x0`. A custom loss subclasses `qmm.Loss`: implement `value` and
 `gradient`, and pass `inf = lim φ'(u)/u at 0` to `super().__init__`. `φ` must be even,
-differentiable, with `φ(√·)` concave and `0 < φ'(u)/u < ∞`.
+differentiable, with `φ(√·)` concave and `0 < φ'(u)/u < ∞`. With JAX or PyTorch arrays,
+`qmm.JaxLoss(phi)` or `qmm.TorchLoss(phi)` only need `phi`, written with `jax.numpy` or `torch`.
 
 **`μ` (`hyper`).** It weights a term against the data term. It is read-only: create a new
 objective to change it. Scan it on a log scale and judge the result.

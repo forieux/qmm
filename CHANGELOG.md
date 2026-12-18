@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The algorithms, objectives and losses accept arrays of any library that
   follows the array API standard (PyTorch, JAX, CuPy...), on CPU or GPU, with
   `array-api-compat` as a new dependency. NumPy remains a dependency.
+- `JaxLoss` and `TorchLoss`, losses given by their value, with the derivative
+  and `inf` computed by automatic differentiation.
 
 ### Removed
 - Support of Python before 3.12 and NumPy before 1.26.

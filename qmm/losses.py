@@ -17,6 +17,7 @@
 """The loss functions φ."""
 
 import abc
+from typing import Callable
 
 from ._array import Array, namespace
 
@@ -28,6 +29,8 @@ __all__ = [
     "HebertLeahy",
     "GemanMcClure",
     "TruncSquareApprox",
+    "JaxLoss",
+    "TorchLoss",
 ]
 
 
@@ -302,3 +305,95 @@ class TruncSquareApprox(Loss):
 
 with δ = {self.delta}
 """
+
+
+class JaxLoss(Loss):
+    """A loss `φ` given by its value, with `φ'` by automatic differentiation of JAX.
+
+    It works with JAX arrays only, and needs JAX installed.
+    """
+
+    def __init__(
+        self,
+        func: Callable[[Array], Array],
+        inf: float | None = None,
+        convex: bool = False,
+        coercive: bool = False,
+    ):
+        """A loss `φ` given by its value, with `φ'` computed by JAX.
+
+        Parameters
+        ----------
+        func : callable
+          The function `φ`, applied element-wise with `jax.numpy`.
+        inf : float, optional
+          The value of `lim_{u→0} φ'(u) / u`. By default `φ''(0)` computed by JAX,
+          that is the limit if `φ'(0) = 0`.
+        convex : boolean
+          A flag indicating if the loss is convex.
+        coercive : boolean
+          A flag indicating if the loss is coercive.
+        """
+        import jax  # type: ignore[import-not-found] # pylint: disable=import-outside-toplevel
+
+        if inf is None:
+            inf = float(jax.grad(jax.grad(func))(0.0))
+        super().__init__(inf=inf, convex=convex, coercive=coercive)
+        self.func = func
+        # `φ` is element-wise, so the gradient of `Σᵢ φ(uᵢ)` is `φ'(u)`
+        self._grad = jax.jit(jax.grad(lambda point: func(point).sum()))
+
+    def value(self, point: Array) -> Array:
+        return self.func(point)
+
+    def gradient(self, point: Array) -> Array:
+        return self._grad(point)
+
+    def __repr__(self):
+        return f"{type(self)}\n\nφ = {self.func!r}\n"
+
+
+class TorchLoss(Loss):
+    """A loss `φ` given by its value, with `φ'` by automatic differentiation of PyTorch.
+
+    It works with PyTorch tensors only, and needs PyTorch installed.
+    """
+
+    def __init__(
+        self,
+        func: Callable[[Array], Array],
+        inf: float | None = None,
+        convex: bool = False,
+        coercive: bool = False,
+    ):
+        """A loss `φ` given by its value, with `φ'` computed by PyTorch.
+
+        Parameters
+        ----------
+        func : callable
+          The function `φ`, applied element-wise with `torch` functions.
+        inf : float, optional
+          The value of `lim_{u→0} φ'(u) / u`. By default `φ''(0)` computed by
+          PyTorch, that is the limit if `φ'(0) = 0`.
+        convex : boolean
+          A flag indicating if the loss is convex.
+        coercive : boolean
+          A flag indicating if the loss is coercive.
+        """
+        import torch  # type: ignore[import-not-found] # pylint: disable=import-outside-toplevel
+
+        if inf is None:
+            inf = float(torch.func.grad(torch.func.grad(func))(torch.tensor(0.0)))
+        super().__init__(inf=inf, convex=convex, coercive=coercive)
+        self.func = func
+        # `φ` is element-wise, so the gradient of `Σᵢ φ(uᵢ)` is `φ'(u)`
+        self._grad = torch.func.grad(lambda point: func(point).sum())
+
+    def value(self, point: Array) -> Array:
+        return self.func(point)
+
+    def gradient(self, point: Array) -> Array:
+        return self._grad(point)
+
+    def __repr__(self):
+        return f"{type(self)}\n\nφ = {self.func!r}\n"
