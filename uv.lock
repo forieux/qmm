@@ -1383,7 +1383,7 @@ wheels = [
 
 [[package]]
 name = "qmm"
-version = "0.20.2"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "array-api-compat" },

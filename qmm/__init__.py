@@ -10,7 +10,7 @@ __maintainer__ = "François Orieux"
 __email__ = "francois.orieux@universite-paris-saclay.fr"
 __status__ = "beta"
 __url__ = "https://github.com/forieux/qmm/"
-__version__ = "0.20.2"
+__version__ = "1.0.0"
 __version_info__ = tuple(int(elem) for elem in __version__.split("."))
 
 from .losses import *

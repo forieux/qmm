@@ -1,6 +1,6 @@
 [project]
 name = "qmm"
-version = "0.20.2"
+version = "1.0.0"
 description = "Quadratic Majorize-Minimize Python toolbox"
 authors = [
     { name = "François Orieux", email = "francois.orieux@universite-paris-saclay.fr" },
