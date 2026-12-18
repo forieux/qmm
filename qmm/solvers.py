@@ -33,6 +33,10 @@ __all__ = [
     "vectorize",
 ]
 
+# `Vx` is updated by linearity in `mmmg` and `mmcg`, and computed exactly at
+# this period to bound the rounding errors.
+REFRESH = 50
+
 
 class OptimizeResult(dict):  # pylint: disable=too-many-instance-attributes
     """Represents the optimization result.
@@ -192,16 +196,19 @@ def mmmg(  # pylint: disable=too-many-locals
     point = init_point(x0)
     res.x = xp.reshape(point, x0.shape)
 
+    op_points, op_shapes = _init_op_points(objv_list, res.x)
     # The first previous moves are initialized with 0 array. Consequently, the
     # first iterations implementation can be improved, at the cost of if
     # statement.
     move = xp.zeros_like(point)
-    op_moves = [vect_call(objv.operator, move, x0.shape) for objv in objv_list]
+    op_moves = [xp.zeros_like(op_point) for op_point in op_points]
 
     with set_calc_objv(objv_list, calc_objv):
         for iteration in range(max_iter + 1):
             # Vectorized gradient
-            grad, majors = vect_grad_major(objv_list, point, x0.shape)
+            grad, majors = vect_grad_major(
+                objv_list, point, x0.shape, op_points, op_shapes
+            )
             res.grad_norm.append(norm(grad))
             res.jac = xp.reshape(grad, x0.shape)
             if calc_objv:
@@ -241,6 +248,10 @@ def mmmg(  # pylint: disable=too-many-locals
             # update
             point = add(point, move)
             res.x = xp.reshape(point, x0.shape)
+            if (iteration + 1) % REFRESH == 0:
+                op_points = [vect_call(o.operator, point, x0.shape) for o in objv_list]
+            else:
+                op_points = [vx + vm for vx, vm in zip(op_points, op_moves)]
 
             res.diff.append(float(rdot(move, move)))
 
@@ -306,6 +317,7 @@ def mmcg(  # pylint: disable=too-many-locals
     point = init_point(x0)
     res.x = xp.reshape(point, x0.shape)
 
+    op_points, op_shapes = _init_op_points(objv_list, res.x)
     # With these values, the first direction is the preconditioned gradient
     sec = xp.zeros_like(point)
     direction = xp.zeros_like(point)
@@ -314,7 +326,9 @@ def mmcg(  # pylint: disable=too-many-locals
     with set_calc_objv(objv_list, calc_objv):
         for iteration in range(max_iter + 1):
             # Gradient
-            grad, majors = vect_grad_major(objv_list, point, x0.shape)
+            grad, majors = vect_grad_major(
+                objv_list, point, x0.shape, op_points, op_shapes
+            )
             residual = -grad
             res.grad_norm.append(norm(residual))
             res.jac = xp.reshape(grad, x0.shape)
@@ -356,6 +370,10 @@ def mmcg(  # pylint: disable=too-many-locals
             move = step * direction
             point = add(point, move)
             res.x = xp.reshape(point, x0.shape)
+            if (iteration + 1) % REFRESH == 0:
+                op_points = [vect_call(o.operator, point, x0.shape) for o in objv_list]
+            else:
+                op_points = [vx + step * vd for vx, vd in zip(op_points, op_direction)]
 
             res.diff.append(float(rdot(move, move)))
 
@@ -687,13 +705,31 @@ def vect_call(func: Callable[[Array], Array], point: Array, shape: tuple) -> Arr
     return vect(func(xp.reshape(point, shape)))
 
 
+def _init_op_points(
+    objv_list: Sequence["BaseObjective"], point: Array
+) -> tuple[list, list]:
+    """Return the vectorized `Vx` of objectives, and the shapes of `Vx`."""
+    outs = [objv.operator(point) for objv in objv_list]
+    return [vect(out) for out in outs], [out.shape for out in outs]
+
+
 def vect_grad_major(
-    objv_list: Sequence["BaseObjective"], point: Array, shape: tuple
+    objv_list: Sequence["BaseObjective"],
+    point: Array,
+    shape: tuple,
+    op_points: list,
+    op_shapes: list,
 ) -> tuple[Array, list]:
-    """Return the sum of vectorized gradients and the majors of objectives."""
+    """Return the sum of vectorized gradients and the majors of objectives,
+    given the vectorized `Vx` of objectives."""
     xp = namespace(point)
     point = xp.reshape(point, shape)
-    grads, majors = zip(*(objv.grad_major(point) for objv in objv_list))
+    grads, majors = zip(
+        *(
+            objv.grad_major_vx(point, xp.reshape(op_point, op_shape))
+            for objv, op_point, op_shape in zip(objv_list, op_points, op_shapes)
+        )
+    )
     # No in-place sum: arrays returned by objectives must not be modified
     grad = cast(Array, sum(vect(grad) for grad in grads))
     return grad, list(majors)

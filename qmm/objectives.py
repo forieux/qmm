@@ -222,6 +222,14 @@ class BaseObjective(abc.ABC):
         """
         return self.gradient(point), lambda vecs: self.norm_mat_major(vecs, point)
 
+    def grad_major_vx(
+        self,
+        point: Array,
+        Vx: Array,  # pylint: disable=invalid-name
+    ) -> tuple[Array, Callable[[Array], Array]]:
+        """Like `grad_major`, with `Vx` given by the solver: `V` isn't applied."""
+        return self.grad_major(point)
+
     def __call__(self, point: Array) -> float:
         return self.value(point)
 
@@ -444,7 +452,15 @@ class Objective(BaseObjective):
         """Return the gradient and the normal matrix function of the major.
 
         `V` is applied once. See `BaseObjective.grad_major`."""
-        residual = self.operator(point) - self.data
+        return self.grad_major_vx(point, self.operator(point))
+
+    def grad_major_vx(
+        self,
+        point: Array,
+        Vx: Array,  # pylint: disable=invalid-name
+    ) -> tuple[Array, Callable[[Array], Array]]:
+        """Like `grad_major` without applying `V`. See `BaseObjective.grad_major_vx`."""
+        residual = Vx - self.data
         coeffs = vect(self.loss.gr_coeffs(residual))
         return (
             self._backproject_loss(residual),
@@ -564,6 +580,8 @@ class QuadObjective(BaseObjective):
         elif invcovp is not None:
             self.invcovp = invcovp
 
+        # With `hessp`, `Q` may be cheaper than `V` then `Vᵀ`: `Vx` is not used
+        self._user_hessp = hessp is not None
         if hessp is not None:
             self.hessp = lambda x: hyper * hessp(x)
         else:
@@ -633,6 +651,21 @@ class QuadObjective(BaseObjective):
         hessp = self.hessp(point)
         self.lastgv = self.value_hessp(point, hessp)
         return hessp - self.VtB_data
+
+    def grad_major_vx(
+        self,
+        point: Array,
+        Vx: Array,  # pylint: disable=invalid-name
+    ) -> tuple[Array, Callable[[Array], Array]]:
+        """Like `grad_major` without applying `V`, if `hessp` is not given. See
+        `BaseObjective.grad_major_vx`."""
+        if self._user_hessp:
+            return self.grad_major(point)
+        if self._stacked is not None:  # `invcovp` and `adjoint` take the list
+            Vx = self._stacked.vec2list(Vx)
+        hessp = self.hyper * self._adj(self.invcovp(Vx))
+        self.lastgv = self.value_hessp(point, hessp)
+        return hessp - self.VtB_data, lambda vecs: self.norm_mat_major(vecs, point)
 
     def val_grad(self, point: Array) -> tuple[float, Array]:
         """Compute and return the value and gradient at current point.

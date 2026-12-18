@@ -37,8 +37,14 @@ A subclass of :class:`qmm.BaseObjective` must implement ``operator``, ``value``,
   values in :class:`qmm.OptimizeResult` will be wrong.
 - ``grad_major`` and ``val_grad`` are optional. Override them to share
   computations, like :math:`Vx - \omega`, between ``gradient`` and
-  ``norm_mat_major``, or between ``value`` and ``gradient``. :func:`qmm.mmmg` and
-  :func:`qmm.mmcg` call ``grad_major`` once per iteration.
+  ``norm_mat_major``, or between ``value`` and ``gradient``.
+- :func:`qmm.mmmg` and :func:`qmm.mmcg` call ``grad_major_vx(point, Vx)`` once
+  per iteration, with :math:`Vx` updated by linearity. Override it to save the
+  application of :math:`V`. By default, it ignores ``Vx`` and calls
+  ``grad_major``.
+- In a subclass of :class:`qmm.Objective` or :class:`qmm.QuadObjective`, the
+  solvers call ``grad_major_vx``: overriding ``gradient`` or ``grad_major`` only
+  has no effect on them.
 
 Losses
 ------

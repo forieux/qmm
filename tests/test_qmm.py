@@ -664,6 +664,9 @@ def test_calc_objv_is_restored_on_exception(solver, data):
         def gradient(self, point):
             raise RuntimeError("Broken")
 
+        def grad_major_vx(self, point, Vx):
+            raise RuntimeError("Broken")
+
     objv = Broken(identity, identity, data=data)
     with pytest.raises(RuntimeError, match="Broken"):
         solver([objv], np.zeros(N), calc_objv=True)
@@ -1072,17 +1075,49 @@ def test_grad_major_matches_gradient_and_norm_mat_major(make, data, rng):
     grad, major = objv.grad_major(point)
     assert np.allclose(grad, objv.gradient(point))
     assert np.allclose(major(vecs), objv.norm_mat_major(vecs, point))
+    grad, major = objv.grad_major_vx(point, objv.operator(point))
+    assert np.allclose(grad, objv.gradient(point))
+    assert np.allclose(major(vecs), objv.norm_mat_major(vecs, point))
 
 
-@pytest.mark.parametrize(
-    "solver, extra", [(qmm.mmmg, 2), (qmm.mmcg, 1)], ids=["mmmg", "mmcg"]
-)
-def test_mm_solvers_apply_operator_twice_per_iteration(solver, extra, data):
-    operator = Counter(identity)
-    objv = qmm.Objective(operator, identity, qmm.Huber(0.5), data=data)
-    res = solver([objv], np.zeros(N), tol=0, max_iter=10)
-    # Once for the gradient and the major, once for the new direction
-    assert operator.calls == 2 * res.nit + extra
+@pytest.mark.parametrize("solver", [qmm.mmmg, qmm.mmcg], ids=name_of)
+def test_mm_solvers_apply_operator_once_per_iteration(solver, data):
+    operator = Counter(diff)
+    objv = qmm.Objective(operator, diff_t, qmm.GemanMcClure(0.5), data=data[1:])
+    max_iter = 2 * qmm.solvers.REFRESH + 10
+    res = solver([objv], np.zeros(N), tol=0, max_iter=max_iter)
+    # For the new direction, plus `Vx` at start and at each refresh
+    assert res.nit == max_iter
+    assert operator.calls == res.nit + 1 + res.nit // qmm.solvers.REFRESH
+
+
+class ExactVx(qmm.Objective):
+    """An objective that ignores the `Vx` of the solver and applies `V`."""
+
+    def grad_major_vx(self, point, Vx):
+        return super().grad_major_vx(point, self.operator(point))
+
+
+class ExactVxQuad(qmm.QuadObjective):
+    def grad_major_vx(self, point, Vx):
+        return super().grad_major_vx(point, self.operator(point))
+
+
+@pytest.mark.parametrize("solver", [qmm.mmmg, qmm.mmcg], ids=name_of)
+def test_vx_by_linearity_gives_the_iterates_with_exact_vx(solver, data):
+    """Over several refreshes, `Vx` updated by linearity gives the iterates of
+    `Vx` computed at each iteration."""
+
+    def run(make, make_quad):
+        objv = make(diff, diff_t, qmm.GemanMcClure(0.5), hyper=3.0)
+        fidelity = make_quad(identity, identity, data=data, invcovp=lambda e: 2 * e)
+        max_iter = 2 * qmm.solvers.REFRESH + 10
+        return solver([fidelity, objv], np.zeros(N), tol=0, max_iter=max_iter)
+
+    res = run(qmm.Objective, qmm.QuadObjective)
+    ref = run(ExactVx, ExactVxQuad)
+    assert np.allclose(res.x, ref.x, rtol=1e-10, atol=1e-12)
+    assert np.allclose(res.grad_norm, ref.grad_norm, atol=1e-9 * ref.grad_norm[0])
 
 
 @pytest.mark.parametrize("solver", SOLVERS, ids=name_of)

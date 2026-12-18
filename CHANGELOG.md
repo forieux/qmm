@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `array-api-compat` as a new dependency. NumPy remains a dependency.
 - `JaxLoss` and `TorchLoss`, losses given by their value, with the derivative
   and `inf` computed by automatic differentiation.
+- `BaseObjective.grad_major_vx`, called by `mmmg` and `mmcg` with `Vx` updated
+  by linearity. `Objective` and `QuadObjective` without `hessp` use it, and `V`
+  is applied once per iteration instead of twice.
 
 ### Removed
 - Support of Python before 3.12 and NumPy before 1.26.
@@ -23,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OptimizeResult.x` is a new array at each iteration instead of an array
   updated in place. `grad_norm`, `diff` and `objv_val` contain Python floats.
 - A real `x0` with a complex gradient raises a `TypeError` with a clear message.
+- In subclasses of `Objective` or `QuadObjective`, `mmmg` and `mmcg` ignore an
+  override of `gradient` or `grad_major`: override `grad_major_vx`.
 - The code of `qmm/qmm.py` is split in `qmm/losses.py`, `qmm/objectives.py` and
   `qmm/solvers.py`. `import qmm` and `from qmm import qmm` give the same public
   names as before.
