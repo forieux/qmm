@@ -29,6 +29,7 @@ Features
 - Generic and flexible: there is no restriction on the number of regularizers or
   their type, nor on the data terms.
 - Base classes for objectives and losses make new ones easy to implement.
+- Works with NumPy, PyTorch, JAX or CuPy arrays, on CPU or GPU.
 
 Contribute
 ==========

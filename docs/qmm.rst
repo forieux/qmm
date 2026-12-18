@@ -57,7 +57,7 @@ objective values stay real.
 not defined for complex values. :class:`Vmin` and :class:`Vmax` require real
 variables.
 
-If ``x0`` is a half-spectrum from ``numpy.fft.rfftn``, use the ``hdot_shape``
+If ``x0`` is a half-spectrum from ``rfftn``, use the ``hdot_shape``
 argument of :func:`lcg` and :func:`pcg` to compute the objective value correctly.
 It has no effect on the solution.
 

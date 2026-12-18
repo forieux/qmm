@@ -41,18 +41,18 @@ functions or methods of objects.
        # ...
        return array
 
-The forward operator must accept a ``numpy.ndarray`` :math:`x`, of any shape,
-as unique parameter. To pass other parameters, use `partial
+The forward operator must accept an array :math:`x`, of any shape, as unique
+parameter. To pass other parameters, use `partial
 <https://docs.python.org/3/library/functools.html#functools.partial>`_ from the
 ``functools`` module of the standard library, or object-oriented programming.
 The output of the forward operator must be
 
-* a ``ndarray`` of any shape,
-* or a list of ``ndarray`` (of any shape also).
+* an array of any shape,
+* or a list of arrays (of any shape also).
 
-Consequently, the adjoint operator must accept a ``ndarray`` or a list of
-``ndarray`` as parameter, and returns a unique ``ndarray``, of any shape, as
-output.
+Consequently, the adjoint operator must accept an array or a list of arrays as
+parameter, and returns a unique array, of any shape, as output. These arrays are
+NumPy arrays, or arrays of another library, see :ref:`other-libraries`.
 
 .. note::
 
@@ -150,3 +150,47 @@ quadratic Majorization-Minimization.
 In addition, a linear conjugate gradient :func:`lcg` is implemented for
 quadratic objectives, and :func:`pcg` is the same algorithm for a linear system
 given by the user.
+
+.. _other-libraries:
+
+PyTorch, JAX, CuPy and GPU
+--------------------------
+
+Q-MM computes with the library of the arrays it receives, if this library
+follows the `array API standard <https://data-apis.org/array-api/latest/>`_.
+There is no option to set: give ``x0``, ``data`` and operators of the same
+library, on the same device. For instance, with PyTorch on a GPU,
+
+.. code-block:: python
+
+   import torch
+   from qmm import Huber, Objective, QuadObjective, mmmg
+
+   data = torch.as_tensor(data, device="cuda")
+
+   def diff(x):
+       return torch.diff(x)
+
+   def diff_t(e):
+       zero = e.new_zeros(1)
+       return torch.cat([zero, e]) - torch.cat([e, zero])
+
+   # Denoising
+   fidelity = QuadObjective(lambda x: x, lambda e: e, data=data)
+   prior = Objective(diff, diff_t, Huber(delta=0.1), hyper=2)
+   result = mmmg([fidelity, prior], torch.zeros_like(data))
+
+``result.x`` is then a tensor on the GPU.
+
+.. note::
+
+   - ``result.x`` has the type of ``x0``. In single precision, the default of
+     PyTorch and JAX, a small ``tol`` may be out of reach.
+   - Each iteration copies a few numbers to the CPU, for the stopping test and
+     the values of ``result``. With small arrays, the time is spent launching
+     GPU operations.
+   - The cost of an iteration comes by far from the operators and the array
+     library, not from Q-MM itself. The algorithms can't be compiled as a whole
+     by ``jax.jit``, but the operators can.
+   - A custom loss or objective works with the libraries of the functions that it
+     calls.

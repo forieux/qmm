@@ -272,6 +272,16 @@ def test_quad_value_shortcuts(data, rng):
     assert objv.value_residual(point, residual) == pytest.approx(objv.value(point))
 
 
+def test_quad_value_with_adjoint_of_another_shape(data, rng):
+    """Solvers accept an adjoint that returns a column vector, and so does `value`."""
+    point = rng.standard_normal(N)
+    objv = qmm.QuadObjective(identity, lambda e: e.reshape((-1, 1)), data=data)
+    expected = np.sum((point - data) ** 2) / 2
+    assert objv.value(point) == pytest.approx(expected)
+    objv.gradient(point)
+    assert objv.lastgv == pytest.approx(expected)
+
+
 def test_objective_gr_and_gy_coeffs(data, rng):
     loss = qmm.Huber(0.5)
     objv = qmm.Objective(identity, identity, loss, data=data)

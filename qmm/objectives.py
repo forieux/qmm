@@ -18,11 +18,11 @@
 
 import abc
 import collections.abc
+import itertools
+import math
 from typing import Callable, MutableSequence, Sequence, cast
 
-import numpy as np  # type: ignore
-
-from ._array import Array
+from ._array import Array, namespace, rdot, rmatmul, vect
 from .losses import Loss
 
 __all__ = [
@@ -99,17 +99,19 @@ class Stacked:
         self.shapes = shapes
         self._operator = operator
         self._adjoint = adjoint
-        self._idx = np.cumsum([0] + [np.prod(shape) for shape in shapes])
+        self._idx = [0, *itertools.accumulate(math.prod(shape) for shape in shapes)]
 
     @staticmethod
     def list2vec(arr_list: Sequence[Array]) -> Array:
         """Vectorize a list of array."""
-        return np.vstack([arr.reshape((-1, 1)) for arr in arr_list])
+        xp = namespace(*arr_list)
+        return xp.concat([vect(arr) for arr in arr_list], axis=0)
 
     def vec2list(self, arr: Array) -> list[Array]:
         """De-vectorize to a list of array."""
+        xp = namespace(arr)
         return [
-            np.reshape(arr[self._idx[i] : self._idx[i + 1]], shape)
+            xp.reshape(arr[self._idx[i] : self._idx[i + 1]], shape)
             for i, shape in enumerate(self.shapes)
         ]
 
@@ -382,6 +384,8 @@ class Objective(BaseObjective):
 
         """
         super().__init__(hyper=hyper, name=name)
+        # `_op` is `V`, since the `operator` method adds a check of its output.
+        # `_adj` is `Vᵀ`, private like `_op`: there is no `adjoint` method.
         if isinstance(data, list):
             # With `data` as a list, `operator` returns a list
             stacked = Stacked(
@@ -407,7 +411,7 @@ class Objective(BaseObjective):
 
         Return `μ ψ(Vx - ω)`.
         """
-        self.lastv = self.hyper * np.sum(self.loss(self.operator(point) - self.data))
+        self.lastv = self._weighted_loss(self.operator(point) - self.data)
         return self.lastv
 
     def gradient(self, point: Array) -> Array:
@@ -415,11 +419,15 @@ class Objective(BaseObjective):
 
         Return `μ Vᵀφ'(Vx - ω)`.
         """
-        return self._gradient(self.operator(point) - self.data)
+        return self._backproject_loss(self.operator(point) - self.data)
 
-    def _gradient(self, residual: Array) -> Array:
+    def _weighted_loss(self, residual: Array) -> float:
+        xp = namespace(residual)
+        return self.hyper * xp.sum(self.loss(residual))
+
+    def _backproject_loss(self, residual: Array) -> Array:
         if self.calc_objv:
-            self.lastgv = self.hyper * np.sum(self.loss(residual))
+            self.lastgv = self._weighted_loss(residual)
         return self.hyper * self._adj(self.loss.gradient(residual))
 
     def val_grad(self, point: Array) -> tuple[float, Array]:
@@ -427,7 +435,7 @@ class Objective(BaseObjective):
 
         `V` is applied once."""
         residual = self.operator(point) - self.data
-        self.lastv = self.hyper * np.sum(self.loss(residual))
+        self.lastv = self._weighted_loss(residual)
         if self.calc_objv:
             self.lastgv = self.lastv
         return self.lastv, self.hyper * self._adj(self.loss.gradient(residual))
@@ -437,14 +445,14 @@ class Objective(BaseObjective):
 
         `V` is applied once. See `BaseObjective.grad_major`."""
         residual = self.operator(point) - self.data
-        coeffs = self.loss.gr_coeffs(residual)
-        return self._gradient(residual), lambda vecs: self._norm_mat(vecs, coeffs)
+        coeffs = vect(self.loss.gr_coeffs(residual))
+        return (
+            self._backproject_loss(residual),
+            lambda vecs: self.hyper * rmatmul(vecs, coeffs * vecs),
+        )
 
     def norm_mat_major(self, vecs: Array, point: Array) -> Array:
-        return self._norm_mat(vecs, self.gr_coeffs(point))
-
-    def _norm_mat(self, vecs: Array, coeffs: Array) -> Array:
-        return self.hyper * np.real(np.conj(vecs.T) @ (coeffs.reshape((-1, 1)) * vecs))
+        return self.hyper * rmatmul(vecs, vect(self.gr_coeffs(point)) * vecs)
 
     def gr_coeffs(self, point: Array) -> Array:
         """The Geman & Reynolds coefficients at given point
@@ -534,6 +542,9 @@ class QuadObjective(BaseObjective):
         super().__init__(hyper=hyper, name=name)
 
         self._unvec_op = operator
+        # `_op` is `V`, since the `operator` method adds a check of its output.
+        # `_adj` is `Vᵀ`. It is private since with `data` as a list, it takes the
+        # list, not the output of `operator` like in `Objective`.
         if isinstance(data, list):
             self._stacked: Stacked | None = Stacked(
                 operator, adjoint, [dat.shape for dat in data]
@@ -543,9 +554,7 @@ class QuadObjective(BaseObjective):
             self._stacked = None
             self._op = operator
         # Shape of `Vx`, needed to apply `B` in `norm_mat_major`
-        self._out_shape = (
-            None if data is None or isinstance(data, list) else np.shape(data)
-        )
+        self._out_shape = getattr(data, "shape", None)
         self._adj = adjoint
         self._data = data
 
@@ -583,13 +592,10 @@ class QuadObjective(BaseObjective):
         if self._cst is None:
             if isinstance(self._data, list):
                 self._cst = self.hyper * sum(
-                    np.real(np.sum(np.conj(y) * By))
-                    for y, By in zip(self._data, self.invcovp(self._data))
+                    rdot(y, By) for y, By in zip(self._data, self.invcovp(self._data))
                 )
             else:
-                self._cst = self.hyper * np.real(
-                    np.sum(np.conj(self._data) * self.invcovp(self._data))
-                )
+                self._cst = self.hyper * rdot(self._data, self.invcovp(self._data))
         return self._cst
 
     def operator(self, point: Array) -> Array:
@@ -605,16 +611,11 @@ class QuadObjective(BaseObjective):
         # xVᵀBVx
         if isinstance(Vx, list):
             self.lastv = self.hyper * sum(
-                np.real(np.sum(np.conj(Vx_i) * BVx_i))
-                for Vx_i, BVx_i in zip(Vx, self.invcovp(Vx))
+                rdot(Vx_i, BVx_i) for Vx_i, BVx_i in zip(Vx, self.invcovp(Vx))
             )
         else:
-            self.lastv = self.hyper * np.real(np.sum(np.conj(Vx) * self.invcovp(Vx)))
-        self.lastv = (
-            self.lastv
-            - 2 * np.real(np.sum(np.conj(point) * self.VtB_data))
-            + self.constant
-        ) / 2
+            self.lastv = self.hyper * rdot(Vx, self.invcovp(Vx))
+        self.lastv = (self.lastv - 2 * rdot(point, self.VtB_data) + self.constant) / 2
         return self.lastv
 
     def gradient(self, point: Array) -> Array:
@@ -648,12 +649,7 @@ class QuadObjective(BaseObjective):
         thanks to the relation
 
         `J(x) =  ½ (xᵀq - 2 xᵀb + μ ωᵀBω)`."""
-        conj_x = np.conj(np.reshape(point, (-1)))
-        return (
-            np.real(np.sum(conj_x * np.reshape(hessp, (-1))))
-            - 2 * np.real(np.sum(conj_x * np.reshape(self.VtB_data, (-1))))
-            + self.constant
-        ) / 2
+        return (rdot(point, hessp) - 2 * rdot(point, self.VtB_data) + self.constant) / 2
 
     def value_residual(self, point, residual):
         """Return `J(x)` value at low cost given `x` and `r = b - Qx`
@@ -661,33 +657,26 @@ class QuadObjective(BaseObjective):
         thanks to the relation
 
         `J(x) =  ½ (xᵀ(-b - r) + μ ωᵀBω)`."""
-        return (
-            np.real(np.sum(np.conj(point) * (-self.VtB_data - residual)))
-            + self.constant
-        ) / 2
+        return (rdot(point, -self.VtB_data - residual) + self.constant) / 2
 
     def norm_mat_major(self, vecs: Array, point: Array) -> Array:
         """Return `μ WᵀBW`"""
         if not self._metric:
-            return self.hyper * np.real(np.conj(vecs.T) @ vecs)
+            return self.hyper * rmatmul(vecs, vecs)
         # Apply `B` to each column of `vecs`, a matrix of vectorized `Vx`
+        xp = namespace(vecs)
         if self._stacked is not None:
-            bvecs = np.hstack(
-                [
-                    self._stacked.list2vec(self.invcovp(self._stacked.vec2list(col)))
-                    for col in vecs.T
-                ]
-            )
+            bcols = [
+                self._stacked.list2vec(self.invcovp(self._stacked.vec2list(col)))
+                for col in vecs.T
+            ]
         else:
             if self._out_shape is None:
-                self._out_shape = np.shape(self._unvec_op(point))
-            bvecs = np.hstack(
-                [
-                    np.reshape(self.invcovp(np.reshape(col, self._out_shape)), (-1, 1))
-                    for col in vecs.T
-                ]
-            )
-        return self.hyper * np.real(np.conj(vecs.T) @ bvecs)
+                self._out_shape = self.operator(point).shape
+            bcols = [
+                vect(self.invcovp(xp.reshape(col, self._out_shape))) for col in vecs.T
+            ]
+        return self.hyper * rmatmul(vecs, xp.concat(bcols, axis=1))
 
 
 class Vmin(BaseObjective):
@@ -726,16 +715,21 @@ class Vmin(BaseObjective):
 
     def value(self, point: Array) -> float:
         """Return the value at current point."""
-        return self.hyper * np.sum((point[point <= self.vmin] - self.vmin) ** 2) / 2
+        excess = self._excess(point)
+        return self.hyper * rdot(excess, excess) / 2
 
     def gradient(self, point: Array) -> Array:
-        idx = point <= self.vmin
+        excess = self._excess(point)
         if self.calc_objv:
-            self.lastgv = self.hyper * np.sum((point[idx] - self.vmin) ** 2) / 2
-        return self.hyper * np.where(idx, point - self.vmin, 0)
+            self.lastgv = self.hyper * rdot(excess, excess) / 2
+        return self.hyper * excess
+
+    def _excess(self, point: Array) -> Array:
+        xp = namespace(point)
+        return xp.clip(point - self.vmin, max=0)
 
     def norm_mat_major(self, vecs: Array, point: Array) -> Array:
-        return self.hyper * np.real(np.conj(vecs.T) @ vecs)
+        return self.hyper * rmatmul(vecs, vecs)
 
 
 class Vmax(BaseObjective):
@@ -774,13 +768,17 @@ class Vmax(BaseObjective):
 
     def value(self, point: Array) -> float:
         """Return the value at current point."""
-        return self.hyper * np.sum((point[point >= self.vmax] - self.vmax) ** 2) / 2
+        excess = self._excess(point)
+        return self.hyper * rdot(excess, excess) / 2
 
     def gradient(self, point: Array) -> Array:
-        idx = point >= self.vmax
+        excess = self._excess(point)
         if self.calc_objv:
-            self.lastgv = self.hyper * np.sum((point[idx] - self.vmax) ** 2) / 2
-        return self.hyper * np.where(idx, point - self.vmax, 0)
+            self.lastgv = self.hyper * rdot(excess, excess) / 2
+        return self.hyper * excess
+
+    def _excess(self, point: Array) -> Array:
+        return namespace(point).clip(point - self.vmax, min=0)
 
     def norm_mat_major(self, vecs: Array, point: Array) -> Array:
-        return self.hyper * np.real(np.conj(vecs.T) @ vecs)
+        return self.hyper * rmatmul(vecs, vecs)

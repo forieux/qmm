@@ -1,6 +1,6 @@
 # Q-MM
 
-> Q-MM (`pip install qmm`, `import qmm`) is a Python library, with NumPy as its only dependency, that minimizes objectives J(x) = Σₖ μₖ ψₖ(Vₖx − ωₖ) by quadratic Majorize-Minimize. Its main use is inverse problems such as image deconvolution with edge-preserving regularization. The solvers compute the step in closed form, with no line search and no step size to tune.
+> Q-MM (`pip install qmm`, `import qmm`) is a Python library that minimizes objectives J(x) = Σₖ μₖ ψₖ(Vₖx − ωₖ) by quadratic Majorize-Minimize. Its main use is inverse problems such as image deconvolution with edge-preserving regularization. The solvers compute the step in closed form, with no line search and no step size to tune. The arrays can come from NumPy, PyTorch, JAX or CuPy, on CPU or GPU: `x0`, the data and the operators select the library.
 
 Base URL: https://qmm.readthedocs.io/en/stable/
 

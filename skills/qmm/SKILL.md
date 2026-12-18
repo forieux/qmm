@@ -11,8 +11,8 @@ metadata:
 
 `qmm` minimizes a sum of objectives `μ ψ(Vx − ω)`, where `V` is a linear operator, `ω` the
 data, `μ` a weight and `ψ(u) = Σᵢ φ(uᵢ)` a loss. The solvers compute the step in closed
-form: there is no line search and no step size to tune. NumPy is the only dependency
-(`pip install qmm`). The signatures and docstrings are the reference: read them with
+form: there is no line search and no step size to tune. The arrays can come from
+NumPy, PyTorch, JAX or CuPy (`pip install qmm` installs NumPy). The signatures and docstrings are the reference: read them with
 `help(qmm.mmmg)`, `help(qmm.Objective)`, … for the installed version.
 
 ## Steps
@@ -131,8 +131,9 @@ assert res.success, res.message
   output.
 - `Objective` needs a real residual `Vx − ω`. For complex variables, use `QuadObjective`
   with an adjoint that applies the conjugate transpose, and `lcg`, `mmmg` or `mmcg`.
-- `res.x` is updated in place during the iterations: a `callback` that stores iterates
-  must store `res.x.copy()`.
+- `x0`, `data` and the operators must use the same array library and device. For a GPU, put
+  them all on it: the solvers have no option for that. `res.x` has the type of `x0`, and a
+  small `tol` may be out of reach in single precision.
 - Assigning `res.fun = v` appends to `res.objv_val`.
 - A custom objective subclasses `qmm.BaseObjective` and implements `operator`, `value`,
   `gradient` and `norm_mat_major`. See the "How to extend" page of the documentation.

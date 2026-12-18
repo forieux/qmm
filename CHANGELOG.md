@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The algorithms, objectives and losses accept arrays of any library that
+  follows the array API standard (PyTorch, JAX, CuPy...), on CPU or GPU, with
+  `array-api-compat` as a new dependency. NumPy remains a dependency.
+
 ### Removed
 - Support of Python before 3.12 and NumPy before 1.26.
 - The `qmm.operators` module (`Conv2`, `Diff`, `ir2fr`, `dft2`...), not used by
@@ -13,11 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aljabr` instead.
 
 ### Changed
+- `OptimizeResult.x` is a new array at each iteration instead of an array
+  updated in place. `grad_norm`, `diff` and `objv_val` contain Python floats.
+- A real `x0` with a complex gradient raises a `TypeError` with a clear message.
 - The code of `qmm/qmm.py` is split in `qmm/losses.py`, `qmm/objectives.py` and
   `qmm/solvers.py`. `import qmm` and `from qmm import qmm` give the same public
   names as before.
 - The build backend is `uv_build` instead of `poetry-core`, and `uv.lock`
   is tracked. `uv sync` installs the development environment.
+
+### Fixed
+- `QuadObjective.value` was wrong, without error, if `adjoint` returns an array
+  of another shape than `x`. The solvers were not affected.
 
 ## [0.20.2] - 2026-12-14
 

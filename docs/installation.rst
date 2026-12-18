@@ -1,8 +1,9 @@
 Installation
 ============
 
-Q-MM only depends on ``numpy`` and requires Python 3.12 or later. Install it with
-``pip``
+Q-MM only depends on ``numpy`` and `array-api-compat
+<https://data-apis.org/array-api-compat/>`_, and requires Python 3.12 or later.
+Install it with ``pip``
 
 .. code-block:: sh
 
@@ -16,9 +17,12 @@ or add it to a project with `uv <https://docs.astral.sh/uv/>`_ or `poetry
    uv add qmm
    poetry add qmm
 
-Finally, if ``numpy`` is installed, you can also copy the ``qmm`` directory from a
-`GitHub release <https://github.com/forieux/qmm/releases>`_ (or from a clone)
-where your code can find it. In all cases, do
+PyTorch, JAX or CuPy are not needed but the library is compatible with them, see
+:ref:`other-libraries`.
+
+Finally, if the two dependencies are installed, you can also copy the ``qmm``
+directory from a `GitHub release <https://github.com/forieux/qmm/releases>`_ (or
+from a clone) where your code can find it. In all cases, do
 
 .. code-block:: python
 

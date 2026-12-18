@@ -36,3 +36,16 @@ jobs:
         run: >-
           uv run --no-project --python ${{ matrix.python }}
           --with "${{ matrix.numpy }}" --with array-api-compat --with pytest pytest
+
+  array-libraries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Run tests with PyTorch and JAX
+        run: >-
+          uv run --no-project --python 3.13
+          --index https://download.pytorch.org/whl/cpu
+          --index-strategy unsafe-best-match
+          --with numpy --with array-api-compat
+          --with torch --with jax --with pytest pytest

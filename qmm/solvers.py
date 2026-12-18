@@ -21,10 +21,7 @@ from contextlib import contextmanager
 from functools import wraps
 from typing import Callable, Sequence, cast
 
-import numpy as np  # type: ignore
-import numpy.linalg as la  # type: ignore
-
-from ._array import Array
+from ._array import Array, matmul, namespace, rdot, rmatmul, vect
 from .objectives import BaseObjective, QuadObjective
 
 __all__ = [
@@ -70,8 +67,11 @@ class OptimizeResult(dict):  # pylint: disable=too-many-instance-attributes
     Notes
     -----
     A callback receives the result after each update of `x`, with up-to-date
-    attributes. `x` has the shape of `x0`. It is updated in place during
-    optimization: make a copy to keep it.
+    attributes. `x` has the shape of `x0`. Each update gives a new array, that
+    can be kept without copy.
+
+    The arrays `x` and `jac` come from the library of `x0`, on the same device.
+    The other values are Python numbers.
 
     :class:`OptimizeResult` mimes `OptimizeResult` of scipy for compatibility.
 
@@ -188,26 +188,24 @@ def mmmg(  # pylint: disable=too-many-locals
         precond = lambda x: x
     res = OptimizeResult()
 
+    xp = namespace(x0)
     point = init_point(x0)
-    res.x = point.reshape(x0.shape)
+    res.x = xp.reshape(point, x0.shape)
 
     # The first previous moves are initialized with 0 array. Consequently, the
     # first iterations implementation can be improved, at the cost of if
     # statement.
-    move = np.zeros_like(point)
-    op_directions = [
-        np.tile(vect_call(objv.operator, move, x0.shape), 2) for objv in objv_list
-    ]
-    step = np.ones((2, 1))
+    move = xp.zeros_like(point)
+    op_moves = [vect_call(objv.operator, move, x0.shape) for objv in objv_list]
 
     with set_calc_objv(objv_list, calc_objv):
         for iteration in range(max_iter + 1):
             # Vectorized gradient
             grad, majors = vect_grad_major(objv_list, point, x0.shape)
-            res.grad_norm.append(la.norm(grad))
-            res.jac = grad.reshape(x0.shape)
+            res.grad_norm.append(norm(grad))
+            res.jac = xp.reshape(grad, x0.shape)
             if calc_objv:
-                res.fun = lastgv(objv_list)
+                res.fun = float(lastgv(objv_list))
             res.time.append(time.time())
 
             if iteration > 0 and callback is not None:
@@ -224,22 +222,27 @@ def mmmg(  # pylint: disable=too-many-locals
 
             # Memory gradient directions
             new_dir = vect_call(precond, grad, x0.shape)
-            directions = np.c_[-new_dir, move]
+            directions = xp.concat([-new_dir, move], axis=1)
 
             # Step by Majorize-Minimize
             op_directions = [
-                np.c_[vect_call(objv.operator, new_dir, x0.shape), i_op_dir @ step]
-                for objv, i_op_dir in zip(objv_list, op_directions)
+                xp.concat(
+                    [-vect_call(objv.operator, new_dir, x0.shape), op_move], axis=1
+                )
+                for objv, op_move in zip(objv_list, op_moves)
             ]
-            step = -la.pinv(
-                sum(major(i_op_dir) for major, i_op_dir in zip(majors, op_directions))
-            ) @ np.real(np.conj(directions.T) @ grad)
-            move = directions @ step
+            norm_mat = sum(
+                major(i_op_dir) for major, i_op_dir in zip(majors, op_directions)
+            )
+            step = -matmul(xp.linalg.pinv(norm_mat), rmatmul(directions, grad))
+            move = matmul(directions, step)
+            op_moves = [matmul(i_op_dir, step) for i_op_dir in op_directions]
 
             # update
-            point += move
+            point = add(point, move)
+            res.x = xp.reshape(point, x0.shape)
 
-            res.diff.append(np.sum(np.abs(move) ** 2))
+            res.diff.append(float(rdot(move, move)))
 
     close_result(res)
 
@@ -299,24 +302,24 @@ def mmcg(  # pylint: disable=too-many-locals
         precond = lambda x: x
     res = OptimizeResult()
 
+    xp = namespace(x0)
     point = init_point(x0)
-    res.x = point.reshape(x0.shape)
+    res.x = xp.reshape(point, x0.shape)
 
     # With these values, the first direction is the preconditioned gradient
-    sec = np.zeros_like(point)
-    direction = np.zeros_like(point)
+    sec = xp.zeros_like(point)
+    direction = xp.zeros_like(point)
     delta = 1
 
     with set_calc_objv(objv_list, calc_objv):
         for iteration in range(max_iter + 1):
             # Gradient
-            # pylint: disable=invalid-unary-operand-type
             grad, majors = vect_grad_major(objv_list, point, x0.shape)
             residual = -grad
-            res.grad_norm.append(la.norm(residual))
-            res.jac = -residual.reshape(x0.shape)
+            res.grad_norm.append(norm(residual))
+            res.jac = xp.reshape(grad, x0.shape)
             if calc_objv:
-                res.fun = lastgv(objv_list)
+                res.fun = float(lastgv(objv_list))
             res.time.append(time.time())
 
             if iteration > 0 and callback is not None:
@@ -333,9 +336,9 @@ def mmcg(  # pylint: disable=too-many-locals
 
             # Conjugate direction. No reset is done, see Shewchuck.
             delta_old = delta
-            delta_mid = np.real(np.conj(residual.T) @ sec)
+            delta_mid = rdot(residual, sec)
             sec = vect_call(precond, residual, x0.shape)
-            delta = np.real(np.conj(residual.T) @ sec)
+            delta = rdot(residual, sec)
             if (delta - delta_mid) / delta_old >= 0:
                 direction = sec + (delta - delta_mid) / delta_old * direction
             else:
@@ -346,14 +349,15 @@ def mmcg(  # pylint: disable=too-many-locals
                 vect_call(objv.operator, direction, x0.shape) for objv in objv_list
             ]
 
-            step = np.real(np.conj(direction.T) @ residual)
-            step = step / sum(
+            step = rdot(direction, residual) / sum(
                 major(i_op_dir) for major, i_op_dir in zip(majors, op_direction)
             )
 
-            point += step * direction
+            move = step * direction
+            point = add(point, move)
+            res.x = xp.reshape(point, x0.shape)
 
-            res.diff.append(np.sum(np.abs(step * direction) ** 2))
+            res.diff.append(float(rdot(move, move)))
 
     close_result(res)
 
@@ -411,7 +415,7 @@ def lcg(  # pylint: disable=too-many-locals
     """
 
     if not all(isinstance(objv, QuadObjective) for objv in objv_list):
-        raise TypeError("lcg only supports QuadObjective objectives")
+        raise TypeError("lcg only supports `QuadObjective` objectives")
 
     def hessian(arr):
         return sum(vect_call(c.hessp, arr, x0.shape) for c in objv_list)
@@ -534,33 +538,30 @@ def _cg(  # pylint: disable=too-many-arguments,too-many-locals
         precond = lambda x: x
     res = OptimizeResult()
 
+    xp = namespace(x0)
     point = init_point(x0)
-    res.x = point.reshape(x0.shape)
+    res.x = xp.reshape(point, x0.shape)
 
-    second_member = np.reshape(secondm, (-1, 1))
+    second_member = vect(secondm)
 
-    def value_residual(arr, residual):
-        arr = np.reshape(arr, x0.shape)
-        residual = np.reshape(residual, x0.shape)
+    def value_residual(point, residual):
+        aux = -second_member - residual
         if hdot_shape is None:
-            return (
-                np.real(
-                    np.sum(np.conj(arr) * (-second_member.reshape(x0.shape) - residual))
-                )
-                + constant
-            ) / 2
-        return hdot(arr, -second_member.reshape(x0.shape) - residual, hdot_shape) / 2
+            return (rdot(point, aux) + constant) / 2
+        return (
+            hdot(xp.reshape(point, x0.shape), xp.reshape(aux, x0.shape), hdot_shape) / 2
+        )
 
     # Gradient at current x0
     residual = second_member - hessian(point)
     direction = vect_call(precond, residual, x0.shape)
-    delta = np.sum(np.real(np.conj(residual) * direction))
+    delta = rdot(residual, direction)
 
     for iteration in range(max_iter + 1):
-        res.grad_norm.append(la.norm(residual))
-        res.jac = -residual.reshape(x0.shape)
+        res.grad_norm.append(norm(residual))
+        res.jac = -xp.reshape(residual, x0.shape)
         if calc_objv:
-            res.fun = value_residual(point, residual)
+            res.fun = float(value_residual(point, residual))
         res.time.append(time.time())
 
         if iteration > 0 and callback is not None:
@@ -579,23 +580,25 @@ def _cg(  # pylint: disable=too-many-arguments,too-many-locals
 
         # s = rᵀr / dᵀAd
         # Optimal step
-        step = delta / np.sum(np.real(np.conj(direction) * hessp))
+        step = delta / rdot(direction, hessp)
 
         # Descent x^(i+1) = x^(i) + s*d
-        point += step * direction
+        move = step * direction
+        point = add(point, move)
+        res.x = xp.reshape(point, x0.shape)
 
-        res.diff.append(np.sum(np.abs(step * direction) ** 2))
+        res.diff.append(float(rdot(move, move)))
 
         # r^(i+1) = r^(i) - s * A·d
         if iteration % 50 == 0:
             residual = second_member - hessian(point)
         else:
-            residual -= step * hessp
+            residual = residual - step * hessp
 
         # Conjugate direction with preconditionner
         secant = vect_call(precond, residual, x0.shape)
         delta_old = delta
-        delta = np.sum(np.real(np.conj(residual) * secant))
+        delta = rdot(residual, secant)
         direction = secant + (delta / delta_old) * direction
 
     close_result(res)
@@ -613,20 +616,35 @@ def hdot(arr1: Array, arr2: Array, inshape: tuple[int, ...]) -> float:
     axis = tuple(range(-len(inshape), 0))
     axis2 = tuple(range(-(len(inshape) - 1), 0))
 
-    dotprod = 2 * np.sum(np.conj(arr1) * arr2, axis=axis) - np.sum(
-        np.conj(arr1[..., 0]) * arr2[..., 0], axis=axis2
-    )
+    xp = namespace(arr1, arr2)
+    prod = xp.conj(arr1) * arr2
+    dotprod = 2 * xp.sum(prod, axis=axis) - xp.sum(prod[..., 0], axis=axis2)
 
     if inshape[-1] % 2 == 0:
-        dotprod -= np.sum(np.conj(arr1[..., -1]) * arr2[..., -1], axis=axis2)
+        dotprod = dotprod - xp.sum(prod[..., -1], axis=axis2)
 
-    return float(np.real(dotprod))
+    return float(xp.real(dotprod))
 
 
 def init_point(x0: Array) -> Array:  # pylint: disable=invalid-name
     """Return `x0` as a new column vector, of floating type if it is not."""
-    dtype = x0.dtype if np.issubdtype(x0.dtype, np.inexact) else float
-    return np.array(x0, dtype=dtype, order="C").reshape((-1, 1))
+    return vect(1.0 * x0)
+
+
+def norm(arr: Array) -> float:
+    """Return the Euclidean norm of a column vector."""
+    xp = namespace(arr)
+    return float(xp.linalg.vector_norm(arr))
+
+
+def add(point: Array, move: Array) -> Array:
+    """Return `point + move` with the type of `point`."""
+    xp = namespace(point)
+    if xp.isdtype(move.dtype, "complex floating") and xp.isdtype(
+        point.dtype, "real floating"
+    ):
+        raise TypeError("The move is complex: `x0` must be complex")
+    return xp.astype(point + move, point.dtype, copy=False)
 
 
 def close_result(res: OptimizeResult) -> None:
@@ -639,7 +657,7 @@ def close_result(res: OptimizeResult) -> None:
         res.message = "Maximum number of iterations has been exceeded."
     res.nit = len(res.diff)
     res.njev = res.nit
-    res.time = list(np.asarray(res.time) - res.time[0])
+    res.time = [instant - res.time[0] for instant in res.time]
 
 
 def converged(res: OptimizeResult, tol: float, iteration: int, min_iter: int) -> bool:
@@ -665,18 +683,19 @@ def set_calc_objv(objv_list: Sequence["BaseObjective"], calc_objv: bool):
 
 def vect_call(func: Callable[[Array], Array], point: Array, shape: tuple) -> Array:
     """Call func with point reshaped as shape and return vectorized output"""
-    return np.reshape(func(np.reshape(point, shape)), (-1, 1))
+    xp = namespace(point)
+    return vect(func(xp.reshape(point, shape)))
 
 
 def vect_grad_major(
     objv_list: Sequence["BaseObjective"], point: Array, shape: tuple
 ) -> tuple[Array, list]:
     """Return the sum of vectorized gradients and the majors of objectives."""
-    grads, majors = zip(
-        *(objv.grad_major(np.reshape(point, shape)) for objv in objv_list)
-    )
+    xp = namespace(point)
+    point = xp.reshape(point, shape)
+    grads, majors = zip(*(objv.grad_major(point) for objv in objv_list))
     # No in-place sum: arrays returned by objectives must not be modified
-    grad = cast(Array, sum(np.reshape(grad, (-1, 1)) for grad in grads))
+    grad = cast(Array, sum(vect(grad) for grad in grads))
     return grad, list(majors)
 
 
@@ -702,7 +721,8 @@ def vectorize(shape: tuple) -> Callable:
 
         @wraps(func)
         def wrapper(arr: Array) -> Array:
-            return np.reshape(func(np.reshape(arr, shape)), (-1,))
+            xp = namespace(arr)
+            return xp.reshape(func(xp.reshape(arr, shape)), (-1,))
 
         return wrapper
 
